@@ -9,7 +9,7 @@ use hyper::body::{Frame, Incoming};
 use hyper::{Method, Request as HttpRequest, Response};
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
-use tokio_stream::wrappers::ReceiverStream;
+use tokio_stream::wrappers::UnboundedReceiverStream;
 use tokio_stream::StreamExt;
 
 use agw_config::{Channel, Config};
@@ -70,8 +70,7 @@ impl Gateway {
         let query = parts.uri.query().unwrap_or("").to_string();
 
         if method == Method::OPTIONS {
-            let mut r = Response::new(errors::full(Vec::new()));
-            *r.status_mut() = hyper::StatusCode::NO_CONTENT;
+            let mut r = errors::empty(204);
             r.headers_mut().insert("access-control-allow-origin", "*".parse().unwrap());
             r.headers_mut().insert("access-control-allow-methods", "GET, POST, OPTIONS".parse().unwrap());
             r.headers_mut().insert("access-control-allow-headers", "*".parse().unwrap());
@@ -184,7 +183,9 @@ impl Gateway {
                 client_anthropic_version: headers.get("anthropic-version").and_then(|v| v.to_str().ok()),
             };
             let plan = upstream::build(&cfg, &ch, &input);
-            let direct = upstream::same_wire(&input, &ch) && !response_redacted(&cfg);
+            // The privacy filter is not ported yet, so a same-wire body always travels
+            // verbatim: routing it through the hub without filtering would only drop fields.
+            let direct = upstream::same_wire(&input, &ch);
 
             let client_http = match self.clients.get(ch.proxy.as_ref(), ch.insecure, connect_timeout) {
                 Ok(c) => c,
@@ -327,9 +328,10 @@ impl Gateway {
             tokio::spawn(async move {
                 relay_stream(resp, upstream_dialect, client, &model, gemini_array, response_timeout, tx).await;
             });
-            let body =
-                StreamBody::new(ReceiverStream::new(rx).map(|s| Ok::<_, std::io::Error>(Frame::data(Bytes::from(s)))))
-                    .boxed_unsync();
+            let body = StreamBody::new(
+                UnboundedReceiverStream::new(rx).map(|s| Ok::<_, std::io::Error>(Frame::data(Bytes::from(s)))),
+            )
+            .boxed_unsync();
             return Response::builder()
                 .status(200)
                 .header("content-type", "text/event-stream; charset=utf-8")
@@ -431,15 +433,6 @@ impl Gateway {
 
 fn check(cfg: &Config, headers: &hyper::HeaderMap, token: Option<&str>) -> Result<auth::Authed, AuthError> {
     auth::check_auth(cfg, headers, token)
-}
-
-fn response_redacted(cfg: &Config) -> bool {
-    cfg.get("redact")
-        .map(|r| {
-            r.get("enable").and_then(Value::as_bool).unwrap_or(true)
-                && r.get("response").and_then(Value::as_bool).unwrap_or(false)
-        })
-        .unwrap_or(false)
 }
 
 /// One upstream exchange, classified into what the retry loop can act on.

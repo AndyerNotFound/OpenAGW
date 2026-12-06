@@ -1,10 +1,11 @@
 //! Error bodies and response helpers — `sendError` / `sendJson` in `../router.js`.
 //!
 //! The body shape depends on the dialect the *client* speaks, because each SDK parses its own
-//! error envelope: an OpenAI client looking at `{"error":{"message":…,"type":…,"code":…}}`, a
+//! error envelope: an OpenAI client looks at `{"error":{"message":…,"type":…,"code":…}}`, a
 //! Claude client at `{"type":"error","error":{…}}`, a Gemini client at `{"error":{…}}`.
 
 use bytes::Bytes;
+use http_body_util::combinators::UnsyncBoxBody;
 use http_body_util::{BodyExt, Full};
 use hyper::Response;
 use serde_json::{Map, Value};
@@ -13,9 +14,15 @@ use agw_core::Dialect;
 
 use crate::Resp;
 
-pub fn full(bytes: impl Into<Bytes>) -> crate::Resp {
-    let body = Full::new(bytes.into()).map_err(|never| match never {}).boxed_unsync();
-    Response::new(body)
+/// An in-memory body, boxed so every handler returns the same response type.
+pub fn body(bytes: impl Into<Bytes>) -> UnsyncBoxBody<Bytes, std::io::Error> {
+    Full::new(bytes.into()).map_err(|never| match never {}).boxed_unsync()
+}
+
+pub fn empty(status: u16) -> Resp {
+    let mut r = Response::new(body(Vec::new()));
+    *r.status_mut() = hyper::StatusCode::from_u16(status).unwrap_or(hyper::StatusCode::OK);
+    r
 }
 
 pub fn error_body(dialect: Dialect, status: u16, message: &str) -> Value {
@@ -47,7 +54,7 @@ pub fn error_body(dialect: Dialect, status: u16, message: &str) -> Value {
 }
 
 pub fn json(status: u16, value: &Value, cors: bool) -> Resp {
-    let body = serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec());
+    let bytes = serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec());
     let mut builder = Response::builder().status(status).header("content-type", "application/json; charset=utf-8");
     if cors {
         builder = builder
@@ -55,7 +62,7 @@ pub fn json(status: u16, value: &Value, cors: bool) -> Resp {
             .header("access-control-allow-methods", "GET, POST, OPTIONS")
             .header("access-control-allow-headers", "*");
     }
-    builder.body(full(body)).unwrap_or_else(|_| Response::new(full(Vec::new())))
+    builder.body(body(bytes)).unwrap_or_else(|_| empty(500))
 }
 
 pub fn send_error(dialect: Dialect, status: u16, message: &str, cors: bool) -> Resp {
@@ -64,12 +71,12 @@ pub fn send_error(dialect: Dialect, status: u16, message: &str, cors: bool) -> R
 
 /// Plain body with a caller-chosen content type (passthrough of an upstream error page or a
 /// converted JSON document).
-pub fn raw(status: u16, content_type: &str, body: Vec<u8>) -> Resp {
+pub fn raw(status: u16, content_type: &str, bytes: Vec<u8>) -> Resp {
     Response::builder()
         .status(status)
         .header("content-type", content_type)
-        .body(full(body))
-        .unwrap_or_else(|_| Response::new(full(Vec::new())))
+        .body(body(bytes))
+        .unwrap_or_else(|_| empty(500))
 }
 
 #[cfg(test)]

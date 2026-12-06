@@ -75,6 +75,9 @@ fn run(args: &[String]) -> ExitCode {
     }
 
     let tls = cfg.tls();
+    if cfg.get("redact").and_then(|r| r.get("enable")).and_then(serde_json::Value::as_bool).unwrap_or(true) {
+        eprintln!("⚠ 隐私过滤（redact）在 Rust 版本中尚未实现：请求与响应都不会被过滤。");
+    }
     if tls.enable {
         // Safety over convenience: serving plaintext while the config says TLS is a silent
         // downgrade. The Node build falls back to HTTP on a certificate error (server.js:534);

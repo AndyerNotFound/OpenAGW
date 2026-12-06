@@ -12,7 +12,7 @@
 use agw_config::{Channel, Config};
 use agw_core::dialect::{self, BuildOptions};
 use agw_core::{Dialect, Request};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Api {
@@ -180,7 +180,6 @@ fn gemini_url(ch: &Channel, locked: Option<&str>, model: &str, stream: bool, wan
 mod tests {
     use super::*;
     use serde_json::json;
-
     #[test]
     fn join_url_does_not_double_the_version() {
         assert_eq!(join_url("https://api.x", "/v1/chat/completions"), "https://api.x/v1/chat/completions");

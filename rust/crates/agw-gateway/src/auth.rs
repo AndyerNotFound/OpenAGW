@@ -9,7 +9,6 @@
 //! differently on the two.
 
 use hyper::HeaderMap;
-use serde_json::Value;
 
 use agw_config::{ApiKey, Config};
 
@@ -187,7 +186,7 @@ pub fn allows_model(key: &ApiKey, names: &[&str]) -> bool {
 mod tests {
     use super::*;
     use hyper::HeaderMap;
-    use serde_json::json;
+    use serde_json::{json, Value};
 
     fn cfg_with(keys: Value) -> Config {
         Config::from_value(json!({"apiKeys": keys}), std::path::PathBuf::from("/tmp/config.json"))
