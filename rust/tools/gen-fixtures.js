@@ -447,7 +447,11 @@ function streamFixtures() {
       const writer = client === 'responses'
         ? convert.makeResponsesWriter(res, 'served-model')
         : convert.makeWriter(client, res, 'served-model', { geminiArray: false });
-      const parser = new convert.UpstreamStreamParser(c.dialect, (ev) => writer.onEvent(ev));
+      // The Responses upstream has its own parser class; UpstreamStreamParser only knows
+      // openai/claude/gemini and silently treats anything else as gemini.
+      const parser = c.dialect === 'responses'
+        ? new convert.ResponsesStreamParser((ev) => writer.onEvent(ev))
+        : new convert.UpstreamStreamParser(c.dialect, (ev) => writer.onEvent(ev));
       for (const f of c.frames) parser.handle(f);
       parser.finish();
       targets.push({ dialect: client, geminiArray: false, sse: normString(res.body) });
@@ -456,7 +460,9 @@ function streamFixtures() {
     {
       const res = mockRes();
       const writer = convert.makeWriter('gemini', res, 'served-model', { geminiArray: true });
-      const parser = new convert.UpstreamStreamParser(c.dialect, (ev) => writer.onEvent(ev));
+      const parser = c.dialect === 'responses'
+        ? new convert.ResponsesStreamParser((ev) => writer.onEvent(ev))
+        : new convert.UpstreamStreamParser(c.dialect, (ev) => writer.onEvent(ev));
       for (const f of c.frames) parser.handle(f);
       parser.finish();
       targets.push({ dialect: 'gemini', geminiArray: true, sse: normString(res.body) });

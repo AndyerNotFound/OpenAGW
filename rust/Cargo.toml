@@ -11,7 +11,6 @@ edition = "2021"
 rust-version = "1.80"
 license = "GPL-3.0-only"
 repository = "https://github.com/AndyerNotFound/OpenAGW"
-authors = ["AndyerNotFound"]
 
 # Dependencies are declared once here; members inherit with `workspace = true`.
 # `Cargo.lock` is committed, so the exact resolved versions are pinned by the lock
@@ -21,11 +20,8 @@ authors = ["AndyerNotFound"]
 # unused workspace dependencies and the lint job treats warnings as errors. The
 # tokio/hyper/reqwest/rustls set comes back with agw-net and agw-gateway.
 [workspace.dependencies]
-agw-core = { path = "crates/agw-core" }
-
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
-thiserror = "2"
 
 [profile.release]
 opt-level = 3

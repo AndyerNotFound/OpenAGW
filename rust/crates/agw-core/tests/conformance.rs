@@ -59,16 +59,20 @@ pub fn normalize_text(input: &str) -> String {
             }
         }
         if bytes[i..].starts_with(b"\"created\"") || bytes[i..].starts_with(b"\"created_at\"") {
-            let key_len = if bytes[i..].starts_with(b"\"created_at\"") { 12 } else { 9 };
-            let mut j = i + key_len;
+            let key = if bytes[i..].starts_with(b"\"created_at\"") { "\"created_at\"" } else { "\"created\"" };
+            let mut j = i + key.len();
             if j < bytes.len() && bytes[j] == b':' {
                 j += 1;
+                let digits_start = j;
                 while j < bytes.len() && bytes[j].is_ascii_digit() {
                     j += 1;
                 }
-                out.push('0');
-                i = j;
-                continue;
+                if j > digits_start {
+                    out.push_str(key);
+                    out.push_str(":0");
+                    i = j;
+                    continue;
+                }
             }
         }
         let ch = input[i..].chars().next().unwrap();

@@ -45,19 +45,19 @@ fn sse_event(sink: &mut dyn ClientSink, name: &str, obj: &Value) {
 }
 
 pub enum ClientWriter {
-    OpenAi(OpenAiWriter),
-    Claude(ClaudeWriter),
-    Gemini(GeminiWriter),
-    Responses(ResponsesWriter),
+    OpenAi(Box<OpenAiWriter>),
+    Claude(Box<ClaudeWriter>),
+    Gemini(Box<GeminiWriter>),
+    Responses(Box<ResponsesWriter>),
 }
 
 impl ClientWriter {
     pub fn new(dialect: Dialect, model: &str, gemini_array: bool) -> Self {
         match dialect {
-            Dialect::OpenAi => ClientWriter::OpenAi(OpenAiWriter::new(model)),
-            Dialect::Claude => ClientWriter::Claude(ClaudeWriter::new(model)),
-            Dialect::Gemini => ClientWriter::Gemini(GeminiWriter::new(model, gemini_array)),
-            Dialect::Responses => ClientWriter::Responses(ResponsesWriter::new(model)),
+            Dialect::OpenAi => ClientWriter::OpenAi(Box::new(OpenAiWriter::new(model))),
+            Dialect::Claude => ClientWriter::Claude(Box::new(ClaudeWriter::new(model))),
+            Dialect::Gemini => ClientWriter::Gemini(Box::new(GeminiWriter::new(model, gemini_array))),
+            Dialect::Responses => ClientWriter::Responses(Box::new(ResponsesWriter::new(model))),
         }
     }
 
