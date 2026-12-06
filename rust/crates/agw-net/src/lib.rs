@@ -47,14 +47,9 @@ pub fn build_client(
 /// Client cache. The key includes credentials and the connect timeout — the Node cache keyed on
 /// `type:host:port:insecure` and therefore reused another channel's credentials for the same
 /// proxy host, and ignored a hot `connectTimeout` change.
+#[derive(Default)]
 pub struct ClientCache {
     entries: Mutex<HashMap<String, reqwest::Client>>,
-}
-
-impl Default for ClientCache {
-    fn default() -> Self {
-        Self::new()
-    }
 }
 
 impl ClientCache {

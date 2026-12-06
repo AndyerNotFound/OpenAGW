@@ -41,6 +41,7 @@ impl ClientSink for ChannelSink {
     fn end(&mut self) {}
 }
 
+#[allow(clippy::large_enum_variant)]
 enum Step {
     Success(reqwest::Response),
     /// Connection-level failure or an HTML page pretending to be a success: retry this channel.
@@ -403,12 +404,12 @@ impl Gateway {
                 builder = builder.header("authorization", format!("Bearer {}", ch.api_key));
             }
             Dialect::Claude => {
-                builder = builder.header("x-api-key", &ch.api_key);
+                builder = builder.header("x-api-key", ch.api_key.as_str());
                 let v = ch.anthropic_version.clone().unwrap_or_else(|| "2023-06-01".to_string());
                 builder = builder.header("anthropic-version", v);
             }
             Dialect::Gemini => {
-                builder = builder.header("x-goog-api-key", &ch.api_key);
+                builder = builder.header("x-goog-api-key", ch.api_key.as_str());
             }
         }
 
@@ -631,10 +632,9 @@ fn conversation_target(path: &str) -> Option<(Dialect, Api, Option<String>)> {
     }
     for prefix in ["/v1beta/models/", "/v1alpha/models/", "/v1/models/"] {
         if let Some(rest) = path.strip_prefix(prefix) {
-            if let Some((model, action)) = rest.rsplit_once(':') {
-                if matches!(action, "generateContent" | "streamGenerateContent" | "countTokens") {
-                    return Some((Dialect::Gemini, Api::Chat, Some(percent_decode(model))));
-                }
+            let Some((model, action)) = rest.rsplit_once(':') else { continue };
+            if matches!(action, "generateContent" | "streamGenerateContent" | "countTokens") {
+                return Some((Dialect::Gemini, Api::Chat, Some(percent_decode(model))));
             }
         }
     }

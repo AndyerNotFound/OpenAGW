@@ -24,7 +24,6 @@ agw-config = { path = "crates/agw-config" }
 agw-net = { path = "crates/agw-net" }
 agw-gateway = { path = "crates/agw-gateway" }
 
-serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 tokio = { version = "1", features = [

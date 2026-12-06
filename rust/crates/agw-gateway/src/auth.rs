@@ -64,12 +64,9 @@ fn card_error(key: &ApiKey) -> Option<(u16, String)> {
     if !key.enable {
         return Some((401, "key 已禁用".to_string()));
     }
-    if !key.expires_at.trim().is_empty() {
-        if let Some(ms) = parse_iso_ms(&key.expires_at) {
-            if ms < crate::state::now_ms() {
-                return Some((401, format!("key 已过期 ({})", key.expires_at)));
-            }
-        }
+    let expired = parse_iso_ms(&key.expires_at).is_some_and(|ms| ms < crate::state::now_ms());
+    if expired {
+        return Some((401, format!("key 已过期 ({})", key.expires_at)));
     }
     if key.quota_tokens > 0 && key.used_tokens >= key.quota_tokens {
         return Some((429, format!("额度已用尽 ({}/{} tokens)", key.used_tokens, key.quota_tokens)));

@@ -45,15 +45,11 @@ pub fn join_url(base: &str, suffix: &str) -> String {
     if suffix == "/v1beta" && b.ends_with("/v1beta") {
         return b.to_string();
     }
-    if let Some(rest) = suffix.strip_prefix("/v1beta/") {
-        if b.ends_with("/v1beta") {
-            return format!("{b}/{rest}");
-        }
+    if let Some(rest) = suffix.strip_prefix("/v1beta/").filter(|_| b.ends_with("/v1beta")) {
+        return format!("{b}/{rest}");
     }
-    if let Some(rest) = suffix.strip_prefix("/v1/") {
-        if b.ends_with("/v1") {
-            return format!("{b}/{rest}");
-        }
+    if let Some(rest) = suffix.strip_prefix("/v1/").filter(|_| b.ends_with("/v1")) {
+        return format!("{b}/{rest}");
     }
     format!("{b}{suffix}")
 }
