@@ -164,6 +164,9 @@ impl Gateway {
         let connect_timeout = Duration::from_millis(cfg.i64_of("connectTimeout").max(1) as u64);
         let response_timeout = Duration::from_millis(cfg.i64_of("responseTimeout").max(1) as u64);
         let stream = canonical.stream;
+        // `openai` is one channel type but two client surfaces: a Responses client needs the
+        // Responses envelope and writers, not the Chat Completions ones.
+        let client_out = if client == Dialect::OpenAi && api == Api::Responses { Dialect::Responses } else { client };
 
         let mut attempt = 0usize;
         let mut last_status = 0u16;
@@ -272,9 +275,9 @@ impl Gateway {
                             .respond(
                                 &ch,
                                 resp,
-                                client,
+                                client_out,
                                 api,
-                                &candidate.upstream_model,
+                                &canonical.model,
                                 direct,
                                 stream,
                                 alt_sse,
