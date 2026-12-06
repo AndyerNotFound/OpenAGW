@@ -52,6 +52,28 @@ jobs:
           path: rust/Cargo.lock
           if-no-files-found: ignore
 
+  smoke:
+    name: end-to-end smoke
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            rust/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/**/Cargo.toml') }}
+          restore-keys: ${{ runner.os }}-cargo-
+      - name: cargo build
+        run: cargo build
+      - name: smoke
+        run: bash tools/smoke.sh
+
   lint:
     name: fmt + clippy
     runs-on: ubuntu-latest

@@ -484,9 +484,7 @@ async fn classify(resp: reqwest::Response) -> Step {
 }
 
 fn stream_raw(resp: reqwest::Response, content_type: &str) -> Resp {
-    let stream = resp
-        .bytes_stream()
-        .map(|r| r.map(Frame::data).map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string())));
+    let stream = resp.bytes_stream().map(|r| r.map(Frame::data).map_err(|e| std::io::Error::other(e.to_string())));
     let body = StreamBody::new(stream).boxed_unsync();
     Response::builder()
         .status(200)
