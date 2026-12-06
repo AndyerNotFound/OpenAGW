@@ -8,9 +8,9 @@
 
 use serde_json::{Map, Value};
 
-use super::{default_finish, merge_extra, pick_params, with_extra};
+use super::{default_finish, merge_extra, with_extra};
 use crate::ir::{number, Dialect, FinishReason, Message, Request, Response, Role, ToolCall, Usage};
-use crate::util::{js_string, norm_stop, rand_id, safe_parse, to_text, truthy, Obj};
+use crate::util::{norm_stop, rand_id, safe_parse, to_text, truthy, Obj};
 
 const CONSUMED: &[&str] = &[
     "model",
@@ -57,10 +57,7 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
 
     let sys = body.get("systemInstruction").or_else(|| body.get("system_instruction"));
     if let Some(parts) = sys.and_then(|s| s.get("parts")).and_then(Value::as_array) {
-        let text: String = parts
-            .iter()
-            .map(|p| p.get("text").and_then(Value::as_str).unwrap_or(""))
-            .collect();
+        let text: String = parts.iter().map(|p| p.get("text").and_then(Value::as_str).unwrap_or("")).collect();
         if !text.is_empty() {
             req.messages.push(Message::text(Role::System, text));
         }
@@ -117,14 +114,9 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
                         Some(Value::String(s)) => s.clone(),
                         _ => format!("call_gm_{name}"),
                     };
-                    let content = resp
-                        .get("response")
-                        .cloned()
-                        .unwrap_or(Value::Object(Map::new()))
-                        .to_string();
-                    tool_msgs.push(
-                        Message::text(Role::Tool, content).with_name(Some(name)).with_tool_call_id(Some(id)),
-                    );
+                    let content = resp.get("response").cloned().unwrap_or(Value::Object(Map::new())).to_string();
+                    tool_msgs
+                        .push(Message::text(Role::Tool, content).with_name(Some(name)).with_tool_call_id(Some(id)));
                 }
             }
 
@@ -187,10 +179,8 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
     let mut tools: Vec<Value> = Vec::new();
     if let Some(list) = body.get("tools").and_then(Value::as_array) {
         for t in list {
-            let decls = t
-                .get("functionDeclarations")
-                .or_else(|| t.get("function_declarations"))
-                .and_then(Value::as_array);
+            let decls =
+                t.get("functionDeclarations").or_else(|| t.get("function_declarations")).and_then(Value::as_array);
             let Some(decls) = decls else { continue };
             for fd in decls {
                 let params = fd
@@ -313,7 +303,11 @@ fn gen_config_extra(g: &Value) -> Option<Value> {
         }
         out.insert(k.clone(), v.clone());
     }
-    if out.is_empty() { None } else { Some(Value::Object(out)) }
+    if out.is_empty() {
+        None
+    } else {
+        Some(Value::Object(out))
+    }
 }
 
 pub fn effort_to_budget(effort: &str) -> f64 {
@@ -332,7 +326,7 @@ pub fn build(req: &Request) -> Value {
     let mut name_by_id: Map<String, Value> = Map::new();
     let mut sys_parts: Vec<String> = Vec::new();
 
-    let mut push = |role: &str, parts: Vec<Value>, contents: &mut Vec<(String, Vec<Value>)>| {
+    let push = |role: &str, parts: Vec<Value>, contents: &mut Vec<(String, Vec<Value>)>| {
         if parts.is_empty() {
             return;
         }
@@ -398,10 +392,7 @@ pub fn build(req: &Request) -> Value {
     }
 
     if contents.is_empty() {
-        contents.push((
-            "user".to_string(),
-            vec![Obj::new().set_str("text", " ").build()],
-        ));
+        contents.push(("user".to_string(), vec![Obj::new().set_str("text", " ").build()]));
     }
 
     let mut body = Obj::new();
@@ -455,7 +446,9 @@ pub fn build(req: &Request) -> Value {
 
     if let Some(tc) = req.param("thinking_config").filter(|v| v.is_object()) {
         gc.set("thinkingConfig", tc.clone());
-    } else if let Some(think) = req.param("thinking").filter(|t| t.get("type").and_then(Value::as_str) == Some("enabled")) {
+    } else if let Some(think) =
+        req.param("thinking").filter(|t| t.get("type").and_then(Value::as_str) == Some("enabled"))
+    {
         let budget = think.get("budget_tokens").and_then(Value::as_f64).unwrap_or(0.0);
         if budget > 0.0 {
             let mut c = Obj::new();
@@ -496,7 +489,10 @@ pub fn build(req: &Request) -> Value {
                     d.set_str("description", function.get("description").and_then(Value::as_str).unwrap_or(""));
                     d.set(
                         "parameters",
-                        function.get("parameters").cloned().unwrap_or_else(|| Obj::new().set_str("type", "object").build()),
+                        function
+                            .get("parameters")
+                            .cloned()
+                            .unwrap_or_else(|| Obj::new().set_str("type", "object").build()),
                     );
                     d.build()
                 })
@@ -584,12 +580,7 @@ pub fn blocks_to_gemini_parts(content: &Value) -> Vec<Value> {
 }
 
 pub fn parse_response(j: &Value) -> Response {
-    let cand = j
-        .get("candidates")
-        .and_then(Value::as_array)
-        .and_then(|a| a.first())
-        .cloned()
-        .unwrap_or(Value::Null);
+    let cand = j.get("candidates").and_then(Value::as_array).and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
 
     let mut text = String::new();
     let mut reasoning: Vec<String> = Vec::new();
@@ -618,11 +609,8 @@ pub fn parse_response(j: &Value) -> Response {
         .or_else(|| u.get("cached_content_token_count"))
         .and_then(Value::as_u64)
         .unwrap_or(0);
-    let finish_raw = cand
-        .get("finishReason")
-        .or_else(|| cand.get("finish_reason"))
-        .and_then(Value::as_str)
-        .unwrap_or("STOP");
+    let finish_raw =
+        cand.get("finishReason").or_else(|| cand.get("finish_reason")).and_then(Value::as_str).unwrap_or("STOP");
     let mut finish = default_finish(FinishReason::from_gemini(finish_raw));
     if !tool_calls.is_empty() {
         finish = FinishReason::ToolCalls;

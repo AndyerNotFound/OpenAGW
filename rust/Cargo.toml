@@ -16,44 +16,16 @@ authors = ["AndyerNotFound"]
 # Dependencies are declared once here; members inherit with `workspace = true`.
 # `Cargo.lock` is committed, so the exact resolved versions are pinned by the lock
 # file rather than by hand-copied version numbers.
+#
+# Only crates that a present member actually uses are listed: cargo warns about
+# unused workspace dependencies and the lint job treats warnings as errors. The
+# tokio/hyper/reqwest/rustls set comes back with agw-net and agw-gateway.
 [workspace.dependencies]
 agw-core = { path = "crates/agw-core" }
-agw-config = { path = "crates/agw-config" }
-agw-net = { path = "crates/agw-net" }
-agw-gateway = { path = "crates/agw-gateway" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 thiserror = "2"
-
-tokio = { version = "1", features = [
-    "rt-multi-thread",
-    "net",
-    "time",
-    "io-util",
-    "sync",
-    "macros",
-    "signal",
-    "fs",
-] }
-hyper = { version = "1", features = ["server", "http1"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
-http-body-util = "0.1"
-bytes = "1"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
-
-# Upstream client: raw bytes in, raw bytes out (no transparent decompression --
-# the gateway forwards whatever the upstream sent, exactly like the Node version).
-reqwest = { version = "0.12", default-features = false, features = [
-    "rustls-tls-webpki-roots",
-    "stream",
-    "socks",
-] }
-
-# Server-side TLS (round 2); declared now so the feature set is pinned once.
-tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
-rustls-pemfile = "2"
 
 [profile.release]
 opt-level = 3

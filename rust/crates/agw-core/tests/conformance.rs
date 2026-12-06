@@ -14,7 +14,8 @@ use agw_core::writer::{render, ClientWriter, StringSink};
 
 fn fixtures() -> Value {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/conformance.json");
-    let raw = std::fs::read_to_string(path).expect("fixtures/conformance.json missing; run node rust/tools/gen-fixtures.js");
+    let raw =
+        std::fs::read_to_string(path).expect("fixtures/conformance.json missing; run node rust/tools/gen-fixtures.js");
     serde_json::from_str(&raw).expect("fixtures are not valid JSON")
 }
 
@@ -112,10 +113,7 @@ fn assert_same_text(case: &str, actual: &str, expected: &str) {
     let a = normalize_text(actual);
     let b = normalize_text(expected);
     if a != b {
-        panic!(
-            "stream `{case}` differs\n--- rust ---\n{:?}\n--- node ---\n{:?}",
-            a, b
-        );
+        panic!("stream `{case}` differs\n--- rust ---\n{:?}\n--- node ---\n{:?}", a, b);
     }
 }
 
@@ -175,11 +173,7 @@ fn response_building_matches_node() {
             let target = dialect_of(t["dialect"].as_str().unwrap());
             let model = t["model"].as_str().unwrap();
             let body = dialect::build_client_response(&parsed, target, model);
-            assert_same(
-                &format!("{name}/emit/{}", t["dialect"].as_str().unwrap()),
-                &body,
-                &t["body"],
-            );
+            assert_same(&format!("{name}/emit/{}", t["dialect"].as_str().unwrap()), &body, &t["body"]);
         }
     }
 }

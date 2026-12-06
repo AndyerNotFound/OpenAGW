@@ -359,9 +359,7 @@ impl FinishReason {
         match s.to_ascii_uppercase().as_str() {
             "STOP" => Some(FinishReason::Stop),
             "MAX_TOKENS" => Some(FinishReason::Length),
-            "SAFETY" | "RECITATION" | "PROHIBITED_CONTENT" | "BLOCKLIST" | "SPII" => {
-                Some(FinishReason::ContentFilter)
-            }
+            "SAFETY" | "RECITATION" | "PROHIBITED_CONTENT" | "BLOCKLIST" | "SPII" => Some(FinishReason::ContentFilter),
             _ => None,
         }
     }

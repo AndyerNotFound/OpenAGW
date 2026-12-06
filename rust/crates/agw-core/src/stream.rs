@@ -146,7 +146,11 @@ impl StreamParser {
                     self.tool_idx += 1;
                     evs.push(Event::ToolStart {
                         index,
-                        id: b.get("id").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| rand_id("toolu_")),
+                        id: b
+                            .get("id")
+                            .and_then(Value::as_str)
+                            .map(str::to_string)
+                            .unwrap_or_else(|| rand_id("toolu_")),
                         name: b.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
                     });
                 }
@@ -189,10 +193,7 @@ impl StreamParser {
                 if let Some(u) = j.get("usage").filter(|v| v.is_object()) {
                     if let Some(output) = u.get("output_tokens").and_then(Value::as_u64) {
                         let prev = self.usage;
-                        let cached_fallback = u
-                            .get("cache_read_input_tokens")
-                            .and_then(Value::as_u64)
-                            .unwrap_or(0)
+                        let cached_fallback = u.get("cache_read_input_tokens").and_then(Value::as_u64).unwrap_or(0)
                             + u.get("cache_creation_input_tokens").and_then(Value::as_u64).unwrap_or(0);
                         self.usage = Some(Usage {
                             input: prev.map(|p| p.input).unwrap_or(0),
@@ -218,7 +219,8 @@ impl StreamParser {
         let mut evs = Vec::new();
         let cand = j.get("candidates").and_then(Value::as_array).and_then(|a| a.first());
 
-        if let Some(parts) = cand.and_then(|c| c.get("content")).and_then(|c| c.get("parts")).and_then(Value::as_array) {
+        if let Some(parts) = cand.and_then(|c| c.get("content")).and_then(|c| c.get("parts")).and_then(Value::as_array)
+        {
             for p in parts {
                 if let Some(text) = p.get("text").and_then(Value::as_str) {
                     if p.get("thought").and_then(Value::as_bool).unwrap_or(false) {
@@ -267,9 +269,8 @@ impl StreamParser {
             });
         }
 
-        if let Some(fr) = cand
-            .and_then(|c| c.get("finishReason").or_else(|| c.get("finish_reason")))
-            .and_then(Value::as_str)
+        if let Some(fr) =
+            cand.and_then(|c| c.get("finishReason").or_else(|| c.get("finish_reason"))).and_then(Value::as_str)
         {
             // The streaming path only ever knew these four, unlike the non-stream parser.
             self.finish_reason = FinishReason::from_gemini(fr);
@@ -308,22 +309,15 @@ impl StreamParser {
             "response.function_call_arguments.delta" => {
                 if let Some(delta) = j.get("delta").and_then(Value::as_str) {
                     if !delta.is_empty() {
-                        evs.push(Event::ToolDelta {
-                            index: self.tool_idx.saturating_sub(1),
-                            json: delta.to_string(),
-                        });
+                        evs.push(Event::ToolDelta { index: self.tool_idx.saturating_sub(1), json: delta.to_string() });
                     }
                 }
             }
             "response.completed" | "response.incomplete" | "response.failed" => {
                 let r = j.get("response").cloned().unwrap_or(Value::Null);
-                let status = r
-                    .get("status")
-                    .and_then(Value::as_str)
-                    .map(str::to_string)
-                    .unwrap_or_else(|| {
-                        j.get("type").and_then(Value::as_str).unwrap_or("completed").replace("response.", "")
-                    });
+                let status = r.get("status").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| {
+                    j.get("type").and_then(Value::as_str).unwrap_or("completed").replace("response.", "")
+                });
                 self.finish_reason = match status.as_str() {
                     "incomplete" => Some(FinishReason::Length),
                     "failed" => Some(FinishReason::ContentFilter),
@@ -382,7 +376,9 @@ mod tests {
         let mut p = StreamParser::new(Dialect::OpenAi);
         let evs = p.handle(&json!({"choices":[{"delta":{"content":"hi"}}]}));
         assert_eq!(kinds(&evs), vec!["text"]);
-        let evs = p.handle(&json!({"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":4}}));
+        let evs = p.handle(
+            &json!({"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":3,"completion_tokens":4}}),
+        );
         assert!(evs.is_empty());
         let end = p.finish();
         match &end[0] {
@@ -398,7 +394,9 @@ mod tests {
     #[test]
     fn claude_message_start_reports_usage_then_finish() {
         let mut p = StreamParser::new(Dialect::Claude);
-        let evs = p.handle(&json!({"type":"message_start","message":{"usage":{"input_tokens":10,"cache_read_input_tokens":2}}}));
+        let evs = p.handle(
+            &json!({"type":"message_start","message":{"usage":{"input_tokens":10,"cache_read_input_tokens":2}}}),
+        );
         assert_eq!(kinds(&evs), vec!["start"]);
         p.handle(&json!({"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}));
         match &p.finish()[0] {
@@ -415,7 +413,8 @@ mod tests {
     #[test]
     fn gemini_function_call_becomes_start_plus_delta() {
         let mut p = StreamParser::new(Dialect::Gemini);
-        let evs = p.handle(&json!({"candidates":[{"content":{"parts":[{"functionCall":{"name":"f","args":{"a":1}}}]}}]}));
+        let evs =
+            p.handle(&json!({"candidates":[{"content":{"parts":[{"functionCall":{"name":"f","args":{"a":1}}}]}}]}));
         assert_eq!(kinds(&evs), vec!["tool_start", "tool_delta"]);
     }
 

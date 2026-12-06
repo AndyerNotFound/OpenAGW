@@ -6,9 +6,9 @@
 
 use serde_json::{Map, Value};
 
-use super::{default_finish, merge_extra, pick_params, with_extra};
+use super::{merge_extra, pick_params, with_extra};
 use crate::ir::{Dialect, Message, Request, Response, Role, ToolCall, Usage};
-use crate::util::{js_string, norm_stop, rand_id, to_text, truthy, Obj};
+use crate::util::{norm_stop, rand_id, to_text, truthy, Obj};
 
 const CONSUMED: &[&str] = &[
     "model",
@@ -68,9 +68,7 @@ pub fn content_to_content(content: &Value) -> Value {
                                     wrapper.set(k, v.clone());
                                 }
                             }
-                            out.push(
-                                Obj::new().set_str("type", "image_url").set("image_url", wrapper.build()).build(),
-                            );
+                            out.push(Obj::new().set_str("type", "image_url").set("image_url", wrapper.build()).build());
                         }
                     }
                     "input_file" => {
@@ -101,23 +99,15 @@ pub fn content_to_content(content: &Value) -> Value {
 }
 
 pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
-    let model = body
-        .get("model")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .or(url_model)
-        .unwrap_or("")
-        .to_string();
+    let model =
+        body.get("model").and_then(Value::as_str).filter(|s| !s.is_empty()).or(url_model).unwrap_or("").to_string();
     let mut req = Request::new(model, Dialect::Responses);
     req.stream = body.get("stream").map(truthy).unwrap_or(false);
 
     match body.get("instructions") {
         Some(Value::String(s)) if !s.is_empty() => req.messages.push(Message::text(Role::System, s)),
         Some(Value::Array(items)) => {
-            let text: String = items
-                .iter()
-                .filter_map(|p| p.get("text").and_then(Value::as_str))
-                .collect();
+            let text: String = items.iter().filter_map(|p| p.get("text").and_then(Value::as_str)).collect();
             if !text.is_empty() {
                 req.messages.push(Message::text(Role::System, text));
             }
@@ -151,10 +141,11 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
                     Some(other) => other.to_string(),
                     None => "{}".to_string(),
                 };
-                req.messages.push(
-                    Message::text(Role::Assistant, "")
-                        .with_tool_calls(vec![ToolCall::new(Some(id), name, arguments)]),
-                );
+                req.messages.push(Message::text(Role::Assistant, "").with_tool_calls(vec![ToolCall::new(
+                    Some(id),
+                    name,
+                    arguments,
+                )]));
             }
             "function_call_output" => {
                 let id = obj.get("call_id").and_then(Value::as_str).unwrap_or("").to_string();
@@ -315,11 +306,14 @@ pub fn build(req: &Request) -> Value {
                             match p.get("type").and_then(Value::as_str).unwrap_or("") {
                                 "text" => {
                                     if let Some(t) = p.get("text").and_then(Value::as_str) {
-                                        parts.push(Obj::new().set_str("type", "output_text").set_str("text", t).build());
+                                        parts
+                                            .push(Obj::new().set_str("type", "output_text").set_str("text", t).build());
                                     }
                                 }
                                 "image_url" => {
-                                    if let Some(url) = p.get("image_url").and_then(|i| i.get("url")).and_then(Value::as_str) {
+                                    if let Some(url) =
+                                        p.get("image_url").and_then(|i| i.get("url")).and_then(Value::as_str)
+                                    {
                                         input.push(
                                             Obj::new().set_str("type", "input_image").set_str("image_url", url).build(),
                                         );
@@ -365,11 +359,11 @@ pub fn build(req: &Request) -> Value {
                                     .get("text")
                                     .and_then(Value::as_str)
                                     .map(|t| Obj::new().set_str("type", "input_text").set_str("text", t).build()),
-                                Some("image_url") => p
-                                    .get("image_url")
-                                    .and_then(|i| i.get("url"))
-                                    .and_then(Value::as_str)
-                                    .map(|u| Obj::new().set_str("type", "input_image").set_str("image_url", u).build()),
+                                Some("image_url") => {
+                                    p.get("image_url").and_then(|i| i.get("url")).and_then(Value::as_str).map(|u| {
+                                        Obj::new().set_str("type", "input_image").set_str("image_url", u).build()
+                                    })
+                                }
                                 _ => None,
                             })
                             .collect();
@@ -444,9 +438,7 @@ pub fn build(req: &Request) -> Value {
                         .get("function")
                         .and_then(|f| f.get("name"))
                         .and_then(Value::as_str)
-                        .map(|name| {
-                            Obj::new().set_str("type", "function").set_str("name", name).build()
-                        }),
+                        .map(|name| Obj::new().set_str("type", "function").set_str("name", name).build()),
                     _ => None,
                 };
                 body.set("tool_choice", mapped_choice.unwrap_or_else(|| Value::String("auto".to_string())));
@@ -530,11 +522,8 @@ pub fn parse_response(j: &Value) -> Response {
     }
 
     let usage = j.get("usage").cloned().unwrap_or(Value::Null);
-    let cached = usage
-        .get("input_tokens_details")
-        .and_then(|d| d.get("cached_tokens"))
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
+    let cached =
+        usage.get("input_tokens_details").and_then(|d| d.get("cached_tokens")).and_then(Value::as_u64).unwrap_or(0);
     let status = j.get("status").and_then(Value::as_str).unwrap_or("completed");
     let mut finish = match status {
         "incomplete" => crate::ir::FinishReason::Length,

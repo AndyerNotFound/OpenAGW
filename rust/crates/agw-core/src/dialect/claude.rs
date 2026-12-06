@@ -40,13 +40,8 @@ const CONSUMED: &[&str] = &[
 ];
 
 pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
-    let model = body
-        .get("model")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .or(url_model)
-        .unwrap_or("")
-        .to_string();
+    let model =
+        body.get("model").and_then(Value::as_str).filter(|s| !s.is_empty()).or(url_model).unwrap_or("").to_string();
     let mut req = Request::new(model, Dialect::Claude);
     req.stream = body.get("stream").map(truthy).unwrap_or(false);
 
@@ -89,8 +84,7 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
                         let Some(source) = b.get("source") else { continue };
                         match source.get("type").and_then(Value::as_str).unwrap_or("") {
                             "base64" => {
-                                let media =
-                                    source.get("media_type").and_then(Value::as_str).unwrap_or("image/png");
+                                let media = source.get("media_type").and_then(Value::as_str).unwrap_or("image/png");
                                 let data = source.get("data").and_then(Value::as_str).unwrap_or("");
                                 parts.push(image_part(&format!("data:{media};base64,{data}")));
                             }
@@ -103,11 +97,8 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
                         }
                     }
                     "tool_use" => {
-                        let id = b
-                            .get("id")
-                            .and_then(Value::as_str)
-                            .map(str::to_string)
-                            .unwrap_or_else(|| rand_id("call_"));
+                        let id =
+                            b.get("id").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| rand_id("call_"));
                         let name = b.get("name").and_then(Value::as_str).unwrap_or("").to_string();
                         let input = b.get("input").cloned().unwrap_or(Value::Object(Map::new()));
                         tool_calls.push(ToolCall::new(Some(id), name, input.to_string()));
@@ -134,9 +125,7 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
             if role == "assistant" {
                 if !parts.is_empty() || !tool_calls.is_empty() {
                     let content = if parts.is_empty() { Value::String(String::new()) } else { Value::Array(parts) };
-                    req.messages.push(
-                        Message::new(Role::Assistant, content).with_tool_calls(tool_calls),
-                    );
+                    req.messages.push(Message::new(Role::Assistant, content).with_tool_calls(tool_calls));
                 }
             } else if !parts.is_empty() {
                 req.messages.push(Message::new(Role::User, Value::Array(parts)));
@@ -215,7 +204,7 @@ pub fn claude_choice_to_openai(choice: Option<&Value>) -> Option<Value> {
 
 pub fn build(req: &Request) -> Value {
     let mut turns: Vec<(String, Vec<Value>)> = Vec::new();
-    let mut push_turn = |role: &str, blocks: Vec<Value>, turns: &mut Vec<(String, Vec<Value>)>| {
+    let push_turn = |role: &str, blocks: Vec<Value>, turns: &mut Vec<(String, Vec<Value>)>| {
         if blocks.is_empty() {
             return;
         }
@@ -256,10 +245,7 @@ pub fn build(req: &Request) -> Value {
         }
     }
     if turns.is_empty() {
-        turns.push((
-            "user".to_string(),
-            vec![Obj::new().set_str("type", "text").set_str("text", " ").build()],
-        ));
+        turns.push(("user".to_string(), vec![Obj::new().set_str("type", "text").set_str("text", " ").build()]));
     }
 
     let sys_parts: Vec<String> = req
@@ -274,9 +260,7 @@ pub fn build(req: &Request) -> Value {
     body.set_str("model", &req.model);
     let messages = turns
         .iter()
-        .map(|(role, blocks)| {
-            Obj::new().set_str("role", role).set("content", Value::Array(blocks.clone())).build()
-        })
+        .map(|(role, blocks)| Obj::new().set_str("role", role).set("content", Value::Array(blocks.clone())).build())
         .collect::<Vec<_>>();
     body.set("messages", Value::Array(messages));
 
@@ -288,11 +272,8 @@ pub fn build(req: &Request) -> Value {
     if let Some(t) = req.param("thinking").filter(|v| v.is_object()) {
         think = Some(t.clone());
     } else if let Some(tc) = req.param("thinking_config").filter(|v| v.is_object()) {
-        let budget = tc
-            .get("thinkingBudget")
-            .or_else(|| tc.get("thinking_budget"))
-            .and_then(Value::as_f64)
-            .unwrap_or(0.0);
+        let budget =
+            tc.get("thinkingBudget").or_else(|| tc.get("thinking_budget")).and_then(Value::as_f64).unwrap_or(0.0);
         if budget > 0.0 {
             let mut t = Obj::new();
             t.set_str("type", "enabled");
@@ -338,10 +319,7 @@ pub fn build(req: &Request) -> Value {
                 }
                 Some(Value::Object(m)) => {
                     if let Some(name) = m.get("function").and_then(|f| f.get("name")).and_then(Value::as_str) {
-                        body.set(
-                            "tool_choice",
-                            Obj::new().set_str("type", "tool").set_str("name", name).build(),
-                        );
+                        body.set("tool_choice", Obj::new().set_str("type", "tool").set_str("name", name).build());
                     }
                 }
                 _ => {}
@@ -357,9 +335,7 @@ pub fn build(req: &Request) -> Value {
         .param("metadata")
         .filter(|m| m.get("user_id").map(|v| !v.is_null()).unwrap_or(false))
         .cloned()
-        .or_else(|| req.param("user").cloned().map(|u| {
-            Obj::new().set_str("user_id", &js_string(&u)).build()
-        }));
+        .or_else(|| req.param("user").cloned().map(|u| Obj::new().set_str("user_id", &js_string(&u)).build()));
     if let Some(meta) = meta {
         let user_id = meta.get("user_id").map(js_string).unwrap_or_default();
         body.set("metadata", Obj::new().set_str("user_id", &user_id).build());
@@ -464,9 +440,7 @@ pub fn blocks_to_claude(content: &Value) -> Vec<Value> {
                             source.set_str("type", "url");
                             source.set_str("url", url);
                         }
-                        out.push(
-                            Obj::new().set_str("type", "image").set("source", source.build()).build(),
-                        );
+                        out.push(Obj::new().set_str("type", "image").set("source", source.build()).build());
                     }
                     _ => {}
                 }
@@ -514,9 +488,7 @@ pub fn parse_response(j: &Value) -> Response {
         text,
         reasoning: if reasoning.is_empty() { None } else { Some(reasoning.join("\n")) },
         tool_calls,
-        finish: default_finish(
-            j.get("stop_reason").and_then(Value::as_str).and_then(FinishReason::from_claude),
-        ),
+        finish: default_finish(j.get("stop_reason").and_then(Value::as_str).and_then(FinishReason::from_claude)),
         usage: Usage {
             input: usage.get("input_tokens").and_then(Value::as_u64).unwrap_or(0),
             output: usage.get("output_tokens").and_then(Value::as_u64).unwrap_or(0),

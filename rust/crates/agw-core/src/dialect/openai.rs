@@ -3,9 +3,7 @@
 
 use serde_json::{Map, Value};
 
-use super::{
-    default_finish, merge_extra, pick_params, uses_max_completion_tokens, with_extra, BuildOptions,
-};
+use super::{default_finish, merge_extra, pick_params, uses_max_completion_tokens, with_extra, BuildOptions};
 use crate::ir::{Dialect, FinishReason, Message, Request, Response, Role, ToolCall, Usage};
 use crate::util::{js_string, norm_stop, to_text, truthy, Obj};
 
@@ -44,13 +42,8 @@ const CONSUMED: &[&str] = &[
 ];
 
 pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
-    let model = body
-        .get("model")
-        .and_then(Value::as_str)
-        .filter(|s| !s.is_empty())
-        .or(url_model)
-        .unwrap_or("")
-        .to_string();
+    let model =
+        body.get("model").and_then(Value::as_str).filter(|s| !s.is_empty()).or(url_model).unwrap_or("").to_string();
 
     let mut req = Request::new(model, Dialect::OpenAi);
     req.stream = body.get("stream").map(truthy).unwrap_or(false);
@@ -89,25 +82,15 @@ pub fn parse(body: &Value, url_model: Option<&str>) -> Request {
 
     req.temperature = body.get("temperature").cloned();
     req.top_p = body.get("top_p").cloned();
-    req.max_tokens = body
-        .get("max_tokens")
-        .or_else(|| body.get("max_completion_tokens"))
-        .cloned();
+    req.max_tokens = body.get("max_tokens").or_else(|| body.get("max_completion_tokens")).cloned();
     req.stop = norm_stop(body.get("stop"));
-    req.tools = body
-        .get("tools")
-        .filter(|t| t.as_array().map(|a| !a.is_empty()).unwrap_or(false))
-        .cloned();
+    req.tools = body.get("tools").filter(|t| t.as_array().map(|a| !a.is_empty()).unwrap_or(false)).cloned();
     req.tool_choice = body.get("tool_choice").cloned();
 
     pick_params(body, &mut req);
 
     if req.param("reasoning_effort").is_none() {
-        if let Some(effort) = body
-            .get("reasoning")
-            .and_then(|r| r.get("effort"))
-            .filter(|v| !v.is_null())
-        {
+        if let Some(effort) = body.get("reasoning").and_then(|r| r.get("effort")).filter(|v| !v.is_null()) {
             req.set_param("reasoning_effort", effort.clone());
         }
     }
@@ -126,11 +109,7 @@ fn content_value(v: &Value) -> Value {
 fn tool_call_from_openai(tc: &Value) -> ToolCall {
     let id = tc.get("id").filter(|v| !v.is_null()).map(js_string);
     let function = tc.get("function");
-    let name = function
-        .and_then(|f| f.get("name"))
-        .map(js_string)
-        .filter(|s| !s.is_empty())
-        .unwrap_or_default();
+    let name = function.and_then(|f| f.get("name")).map(js_string).filter(|s| !s.is_empty()).unwrap_or_default();
     let arguments = match function.and_then(|f| f.get("arguments")) {
         Some(v) if !v.is_null() => match v {
             Value::String(s) => s.clone(),
@@ -153,10 +132,7 @@ pub fn build(req: &Request, opts: BuildOptions) -> Value {
                 let has_tools = !m.tool_calls.is_empty();
                 let mut out = Obj::new();
                 out.set_str("role", "assistant");
-                out.set(
-                    "content",
-                    if content.is_empty() && has_tools { Value::Null } else { Value::String(content) },
-                );
+                out.set("content", if content.is_empty() && has_tools { Value::Null } else { Value::String(content) });
                 if has_tools {
                     out.set("tool_calls", Value::Array(m.tool_calls.iter().map(ToolCall::to_value).collect()));
                 }
@@ -267,12 +243,7 @@ fn is_text_part(p: &Value) -> bool {
 }
 
 pub fn parse_response(j: &Value) -> Response {
-    let choice = j
-        .get("choices")
-        .and_then(Value::as_array)
-        .and_then(|a| a.first())
-        .cloned()
-        .unwrap_or(Value::Null);
+    let choice = j.get("choices").and_then(Value::as_array).and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
     let message = choice.get("message").cloned().unwrap_or(Value::Null);
 
     let text = match message.get("content") {
@@ -293,19 +264,12 @@ pub fn parse_response(j: &Value) -> Response {
         .map(|a| a.iter().map(tool_call_from_openai).collect())
         .unwrap_or_default();
 
-    let finish = default_finish(
-        choice
-            .get("finish_reason")
-            .and_then(Value::as_str)
-            .and_then(FinishReason::from_openai),
-    );
+    let finish =
+        default_finish(choice.get("finish_reason").and_then(Value::as_str).and_then(FinishReason::from_openai));
 
     let usage = j.get("usage").cloned().unwrap_or(Value::Null);
-    let cached = usage
-        .get("prompt_tokens_details")
-        .and_then(|d| d.get("cached_tokens"))
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
+    let cached =
+        usage.get("prompt_tokens_details").and_then(|d| d.get("cached_tokens")).and_then(Value::as_u64).unwrap_or(0);
     let reasoning_tokens = usage
         .get("completion_tokens_details")
         .and_then(|d| d.get("reasoning_tokens"))

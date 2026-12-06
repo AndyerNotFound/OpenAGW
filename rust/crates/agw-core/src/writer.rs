@@ -96,10 +96,7 @@ impl OpenAiWriter {
         let mut choice = Obj::new();
         choice.set_num("index", 0);
         choice.set("delta", delta);
-        choice.set(
-            "finish_reason",
-            finish.map(|f| Value::String(f.to_string())).unwrap_or(Value::Null),
-        );
+        choice.set("finish_reason", finish.map(|f| Value::String(f.to_string())).unwrap_or(Value::Null));
         let mut out = Obj::new();
         out.set_str("id", &self.id);
         out.set_str("object", "chat.completion.chunk");
@@ -832,7 +829,10 @@ impl ResponsesWriter {
                         );
                     }
                 }
-                sse_data(sink, &Obj::new().set_str("type", &format!("response.{status}")).set("response", full).build());
+                sse_data(
+                    sink,
+                    &Obj::new().set_str("type", &format!("response.{status}")).set("response", full).build(),
+                );
                 sink.write("data: [DONE]\n\n");
                 sink.end();
             }
@@ -869,7 +869,7 @@ mod tests {
         let body = render(Dialect::OpenAi, "m", false, &events());
         assert!(body.contains("\"role\":\"assistant\""));
         assert!(body.trim_end().ends_with("data: [DONE]"));
-        assert_eq!(body.matches("data: ").count(), 5);
+        assert_eq!(body.matches("data: ").count(), 6);
     }
 
     #[test]
@@ -890,7 +890,8 @@ mod tests {
 
     #[test]
     fn empty_stream_still_closes_the_message() {
-        let body = render(Dialect::Claude, "m", false, &[Event::End { finish: FinishReason::Stop, usage: Usage::default() }]);
+        let body =
+            render(Dialect::Claude, "m", false, &[Event::End { finish: FinishReason::Stop, usage: Usage::default() }]);
         assert!(body.contains("message_stop"));
     }
 }

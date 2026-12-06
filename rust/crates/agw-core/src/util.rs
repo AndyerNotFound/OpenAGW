@@ -125,10 +125,7 @@ pub fn quote(s: &str) -> String {
 }
 
 pub fn now_sec() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 static ID_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -138,10 +135,7 @@ static ID_SEQ: AtomicU64 = AtomicU64::new(0);
 /// The Node build used 10 random bytes; a monotonically mixed counter keeps the ids unique
 /// per process without pulling a CSPRNG into the pure core. Nothing routes on these ids.
 pub fn rand_id(prefix: &str) -> String {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0);
+    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0);
     let seq = ID_SEQ.fetch_add(1, Ordering::Relaxed);
     let a = nanos ^ (seq.wrapping_mul(0x9E37_79B9_7F4A_7C15));
     let b = a.rotate_left(17) ^ seq.wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
@@ -166,7 +160,9 @@ mod tests {
     fn to_text_flattens_only_text_parts() {
         assert_eq!(to_text(&json!("hi")), "hi");
         assert_eq!(
-            to_text(&json!([{"type": "text", "text": "a"}, {"type": "image_url", "image_url": {"url": "x"}}, {"type": "text", "text": "b"}])),
+            to_text(
+                &json!([{"type": "text", "text": "a"}, {"type": "image_url", "image_url": {"url": "x"}}, {"type": "text", "text": "b"}])
+            ),
             "ab"
         );
         assert_eq!(to_text(&Value::Null), "");

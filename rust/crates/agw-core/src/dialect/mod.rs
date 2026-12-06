@@ -20,17 +20,8 @@ use serde_json::{Map, Value};
 use crate::ir::{Dialect, FinishReason, Request, Response, PARAM_FIELDS};
 
 /// Fields the body builders own; `extra` must never overwrite them.
-pub const BODY_CORE: &[&str] = &[
-    "model",
-    "messages",
-    "input",
-    "contents",
-    "stream",
-    "system",
-    "instructions",
-    "tools",
-    "tool_choice",
-];
+pub const BODY_CORE: &[&str] =
+    &["model", "messages", "input", "contents", "stream", "system", "instructions", "tools", "tool_choice"];
 
 /// Per-request knobs for building an upstream body.
 #[derive(Clone, Copy, Debug)]
