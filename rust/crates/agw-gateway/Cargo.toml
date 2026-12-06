@@ -1,0 +1,22 @@
+[package]
+name = "agw-gateway"
+description = "The HTTP surface: routing, failover, dialect conversion and streaming"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+agw-core.workspace = true
+agw-config.workspace = true
+agw-net.workspace = true
+
+bytes.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true

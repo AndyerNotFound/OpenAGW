@@ -2,8 +2,11 @@
 resolver = "2"
 members = [
     "crates/agw-core",
+    "crates/agw-config",
+    "crates/agw-net",
+    "crates/agw-gateway",
+    "crates/agw-cli",
 ]
-# Added as they land: agw-config, agw-net, agw-gateway, agw-cli.
 
 [workspace.package]
 version = "0.1.0"
@@ -15,13 +18,39 @@ repository = "https://github.com/AndyerNotFound/OpenAGW"
 # Dependencies are declared once here; members inherit with `workspace = true`.
 # `Cargo.lock` is committed, so the exact resolved versions are pinned by the lock
 # file rather than by hand-copied version numbers.
-#
-# Only crates that a present member actually uses are listed: cargo warns about
-# unused workspace dependencies and the lint job treats warnings as errors. The
-# tokio/hyper/reqwest/rustls set comes back with agw-net and agw-gateway.
 [workspace.dependencies]
+agw-core = { path = "crates/agw-core" }
+agw-config = { path = "crates/agw-config" }
+agw-net = { path = "crates/agw-net" }
+agw-gateway = { path = "crates/agw-gateway" }
+
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "net",
+    "time",
+    "io-util",
+    "sync",
+    "macros",
+    "signal",
+    "fs",
+] }
+tokio-stream = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+
+# Upstream client: raw bytes in, raw bytes out. No transparent decompression — the gateway
+# forwards whatever the upstream sent, exactly like the Node version, and a compressed SSE
+# stream must look broken here too instead of silently becoming garbage.
+reqwest = { version = "0.12", default-features = false, features = [
+    "rustls-tls-webpki-roots",
+    "stream",
+    "socks",
+] }
 
 [profile.release]
 opt-level = 3
