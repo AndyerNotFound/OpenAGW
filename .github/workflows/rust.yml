@@ -43,7 +43,7 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('rust/**/Cargo.toml') }}
           restore-keys: ${{ runner.os }}-cargo-
       - name: cargo test
-        run: cargo test --workspace --all-targets
+        run: cargo test --locked --workspace --all-targets
       - name: upload lockfile
         if: always()
         uses: actions/upload-artifact@v4
@@ -70,7 +70,7 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('rust/**/Cargo.toml') }}
           restore-keys: ${{ runner.os }}-cargo-
       - name: cargo build
-        run: cargo build
+        run: cargo build --locked
       - name: smoke
         run: bash tools/smoke.sh
 

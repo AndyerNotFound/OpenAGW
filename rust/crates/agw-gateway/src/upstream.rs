@@ -26,8 +26,8 @@ pub fn up_api(ch: &Channel, client_api: Api) -> Api {
     if ch.dialect != Dialect::OpenAi {
         return Api::Chat;
     }
-    if ch.use_responses {
-        return Api::Responses;
+    if let Some(explicit) = ch.use_responses {
+        return if explicit { Api::Responses } else { Api::Chat };
     }
     if client_api == Api::Responses {
         Api::Responses
@@ -193,10 +193,8 @@ mod tests {
         assert_eq!(encode_component("a/b"), "a%2Fb");
     }
 
-    #[test]
-    fn responses_channels_reach_the_responses_endpoint() {
-        let cfg = Config::from_value(json!({}), std::path::PathBuf::from("/tmp/c.json"));
-        let ch = Channel {
+    fn channel(use_responses: Option<bool>) -> Channel {
+        Channel {
             name: "a".into(),
             dialect: Dialect::OpenAi,
             base_url: "https://api.x".into(),
@@ -210,7 +208,7 @@ mod tests {
             delay_ms: 0,
             lock_at: None,
             lock_until: None,
-            use_responses: true,
+            use_responses,
             probe: false,
             add_usage: true,
             anthropic_version: None,
@@ -219,7 +217,13 @@ mod tests {
             balance_unit: None,
             warn_below: None,
             param_override: None,
-        };
+        }
+    }
+
+    #[test]
+    fn responses_channels_reach_the_responses_endpoint() {
+        let cfg = Config::from_value(json!({}), std::path::PathBuf::from("/tmp/c.json"));
+        let ch = channel(Some(true));
         let body = json!({"model":"m","messages":[]});
         let canonical = dialect::parse_request(&body, Dialect::OpenAi, None);
         let input = BuildInput {
@@ -232,9 +236,19 @@ mod tests {
             client_anthropic_version: None,
         };
         let plan = build(&cfg, &ch, &input);
-        // useResponses makes the wire differ (chat client -> responses upstream): converted body
+        // An explicit useResponses makes the wire differ (chat client -> responses upstream).
         assert_eq!(plan.url, "https://api.x/v1/responses");
         let sent: Value = serde_json::from_slice(&plan.body).unwrap();
         assert!(sent.get("input").is_some());
+    }
+
+    #[test]
+    fn explicit_use_responses_false_keeps_the_chat_surface() {
+        // `useResponses: false` must beat "a Responses client defaults to the Responses
+        // endpoint" — the Node code checks `!== undefined`, so false is a real setting.
+        assert_eq!(up_api(&channel(Some(false)), Api::Responses), Api::Chat);
+        assert_eq!(up_api(&channel(Some(true)), Api::Chat), Api::Responses);
+        assert_eq!(up_api(&channel(None), Api::Responses), Api::Responses);
+        assert_eq!(up_api(&channel(None), Api::Chat), Api::Chat);
     }
 }

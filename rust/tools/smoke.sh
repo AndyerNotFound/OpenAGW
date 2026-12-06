@@ -39,6 +39,7 @@ cat >"$TMP/config.json" <<JSON
       "type": "openai",
       "baseUrl": "http://127.0.0.1:$UP_PORT",
       "apiKey": "up-key",
+      "useResponses": false,
       "models": ["fake-chat"],
       "default": true
     }
