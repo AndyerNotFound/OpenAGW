@@ -35,5 +35,8 @@ tls/ca.key
 /packaging/ai-gateway/opt/ai-gateway/packaging/
 packaging/ai-gateway/opt/ai-gateway/
 
+# Local review notes and task lists
+/TODO/
+
 # local render proofs, not for the repo
 .preview/
