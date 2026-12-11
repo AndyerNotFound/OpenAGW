@@ -2,6 +2,11 @@ name: rust
 
 # Rust workspace 的编译与测试门。本机没有 rustc，这里是唯一的编译路径，
 # 所以它同时充当"类型检查 + 单测 + lint"三道闸。
+#
+# 格式化：本地没有 rustfmt，改不动格式。CI 先跑一遍 cargo fmt，
+# 若产生改动就把整个 crates/ 作为 formatted-src 产物上传，并让本步失败提醒取回。
+# 取回方式：
+#   gh run download <run-id> -n formatted-src -D /tmp/fmt && cp -r /tmp/fmt/crates/. crates/
 on:
   push:
     branches: [rust/core]
@@ -51,11 +56,25 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-
 
-      # 格式先当参考项：没有本地 rustfmt，不能一边要求通过一边没法自己改。
-      # 等本机能跑 cargo fmt 了，把 continue-on-error 去掉。
-      - name: Format (advisory)
-        continue-on-error: true
-        run: cargo fmt --all -- --check
+      - name: Format
+        run: |
+          cargo fmt --all
+          if git diff --quiet; then
+            echo "FORMATTED=1" >> "$GITHUB_ENV"
+            echo "already formatted"
+          else
+            echo "FORMATTED=0" >> "$GITHUB_ENV"
+            git --no-pager diff --stat
+          fi
+
+      - name: Upload formatted sources
+        if: env.FORMATTED == '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatted-src
+          path: crates/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Check
         run: cargo check --workspace --all-targets
@@ -65,3 +84,9 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Format gate
+        if: env.FORMATTED == '0'
+        run: |
+          echo "::error::源码未格式化；已上传 formatted-src，取回覆盖 crates/ 后再推"
+          exit 1
