@@ -1,0 +1,67 @@
+name: rust
+
+# Rust workspace 的编译与测试门。本机没有 rustc，这里是唯一的编译路径，
+# 所以它同时充当"类型检查 + 单测 + lint"三道闸。
+on:
+  push:
+    branches: [rust/core]
+    paths:
+      - 'Cargo.toml'
+      - 'crates/**'
+      - '.github/workflows/rust.yml'
+  pull_request:
+    paths:
+      - 'Cargo.toml'
+      - 'crates/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+          rustc -Vv
+          cargo -V
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.toml', 'crates/*/Cargo.toml') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-
+
+      # 格式先当参考项：没有本地 rustfmt，不能一边要求通过一边没法自己改。
+      # 等本机能跑 cargo fmt 了，把 continue-on-error 去掉。
+      - name: Format (advisory)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+
+      - name: Check
+        run: cargo check --workspace --all-targets
+
+      - name: Test
+        run: cargo test --workspace
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
