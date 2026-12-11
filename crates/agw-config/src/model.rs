@@ -625,7 +625,7 @@ pub fn normalize_proxy(raw: &Value) -> Option<ProxyCfg> {
         };
         let host = o.get("host").and_then(|v| v.as_str()).unwrap_or("").to_string();
         let port = o.get("port").and_then(js_number).unwrap_or(0.0);
-        if host.is_empty() || !(port > 0.0) || port > f64::from(u16::MAX) {
+        if host.is_empty() || port <= 0.0 || port > f64::from(u16::MAX) {
             return None;
         }
         return Some(ProxyCfg {
@@ -886,7 +886,7 @@ fn clamp_int(v: Option<&Value>, lo: f64, hi: f64) -> i64 {
 
 fn clamp_int_range(v: Option<&Value>, lo: f64, hi: f64, def: f64) -> i64 {
     let n = v.and_then(js_number).unwrap_or(0.0);
-    if !(n > 0.0) {
+    if n <= 0.0 {
         return def as i64;
     }
     n.round().clamp(lo, hi) as i64
