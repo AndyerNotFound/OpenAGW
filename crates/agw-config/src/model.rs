@@ -162,7 +162,10 @@ impl ConfigDoc {
                 for field in ["models", "channels", "branches"] {
                     if o.contains_key(field) {
                         let cleaned = clean_list(o.get(field), 200);
-                        o.insert(field.into(), Value::Array(cleaned.into_iter().map(Value::String).collect()));
+                        o.insert(
+                            field.into(),
+                            Value::Array(cleaned.into_iter().map(Value::String).collect()),
+                        );
                     }
                 }
             }
@@ -178,12 +181,18 @@ impl ConfigDoc {
         // ---- redact ----
         {
             let redact = ensure_obj(root, "redact");
-            let enable = redact.get("enable").map(|v| v != &Value::Bool(false)).unwrap_or(true);
+            let enable = redact
+                .get("enable")
+                .map(|v| v != &Value::Bool(false))
+                .unwrap_or(true);
             redact.insert("enable".into(), Value::Bool(enable));
             let response = truthy(redact.get("response"));
             redact.insert("response".into(), Value::Bool(response));
             let extra = clean_list(redact.get("extra"), usize::MAX);
-            redact.insert("extra".into(), Value::Array(extra.into_iter().map(Value::String).collect()));
+            redact.insert(
+                "extra".into(),
+                Value::Array(extra.into_iter().map(Value::String).collect()),
+            );
         }
 
         // ---- keyLength ----
@@ -209,12 +218,19 @@ impl ConfigDoc {
         // ---- modelSync ----
         {
             let ms = ensure_obj(root, "modelSync");
-            let enable = ms.get("enable").map(|v| v != &Value::Bool(false)).unwrap_or(true);
+            let enable = ms
+                .get("enable")
+                .map(|v| v != &Value::Bool(false))
+                .unwrap_or(true);
             ms.insert("enable".into(), Value::Bool(enable));
             let hours = num_or(ms.get("intervalHours"), 24.0).max(1.0);
             ms.insert("intervalHours".into(), json_num(hours.round()));
             let minutes = num_or(ms.get("intervalMin"), 0.0);
-            let value = if minutes > 0.0 { json_num(minutes) } else { Value::Null };
+            let value = if minutes > 0.0 {
+                json_num(minutes)
+            } else {
+                Value::Null
+            };
             ms.insert("intervalMin".into(), value);
         }
 
@@ -230,7 +246,10 @@ impl ConfigDoc {
         // ---- panel ----
         {
             let panel = ensure_obj(root, "panel");
-            let open = panel.get("openBrowser").map(|v| v != &Value::Bool(false)).unwrap_or(true);
+            let open = panel
+                .get("openBrowser")
+                .map(|v| v != &Value::Bool(false))
+                .unwrap_or(true);
             panel.insert("openBrowser".into(), Value::Bool(open));
         }
 
@@ -252,15 +271,28 @@ impl ConfigDoc {
             if !root.contains_key("connRetry") {
                 root.insert("connRetry".into(), json_num(2.0));
             }
-            let cors = root.get("cors").map(|v| v != &Value::Bool(false)).unwrap_or(true);
+            let cors = root
+                .get("cors")
+                .map(|v| v != &Value::Bool(false))
+                .unwrap_or(true);
             root.insert("cors".into(), Value::Bool(cors));
         }
 
         // ---- log ----
         {
             let log = ensure_obj(root, "log");
-            let max_bytes = clamp_int_range(log.get("maxBytes"), 32.0 * 1024.0, 32.0 * 1024.0 * 1024.0, 8.0 * 1024.0 * 1024.0);
-            let buffer_bytes = clamp_int_range(log.get("bufferBytes"), 8.0 * 1024.0, 8.0 * 1024.0 * 1024.0, 64.0 * 1024.0);
+            let max_bytes = clamp_int_range(
+                log.get("maxBytes"),
+                32.0 * 1024.0,
+                32.0 * 1024.0 * 1024.0,
+                8.0 * 1024.0 * 1024.0,
+            );
+            let buffer_bytes = clamp_int_range(
+                log.get("bufferBytes"),
+                8.0 * 1024.0,
+                8.0 * 1024.0 * 1024.0,
+                64.0 * 1024.0,
+            );
             let buffer_bytes = buffer_bytes.min(max_bytes);
             log.insert("maxBytes".into(), json_num(max_bytes as f64));
             log.insert("bufferBytes".into(), json_num(buffer_bytes as f64));
@@ -301,7 +333,11 @@ impl ConfigDoc {
             if !raw.trim().is_empty() && cleaned.is_empty() {
                 report.warn("mdns.name 只能包含字母/数字/连字符, 已回退 openagw");
             }
-            let name = if cleaned.is_empty() { "openagw".to_string() } else { cleaned };
+            let name = if cleaned.is_empty() {
+                "openagw".to_string()
+            } else {
+                cleaned
+            };
             mdns.insert("name".into(), Value::String(name));
         }
 
@@ -373,7 +409,11 @@ impl ConfigDoc {
                 fx.insert("rates".into(), Value::Object(Map::new()));
             }
             let rates = ensure_obj(fx, "rates");
-            let has_base = rates.get(&base).and_then(|v| v.as_f64()).map(|n| n > 0.0).unwrap_or(false);
+            let has_base = rates
+                .get(&base)
+                .and_then(|v| v.as_f64())
+                .map(|n| n > 0.0)
+                .unwrap_or(false);
             if !has_base {
                 rates.insert(base, json_num(1.0));
             }
@@ -384,7 +424,11 @@ impl ConfigDoc {
             let br = ensure_obj(root, "breaker");
             let enable = truthy(br.get("enable"));
             br.insert("enable".into(), Value::Bool(enable));
-            for (field, def) in [("threshold", 3.0), ("windowSec", 60.0), ("cooldownSec", 120.0)] {
+            for (field, def) in [
+                ("threshold", 3.0),
+                ("windowSec", 60.0),
+                ("cooldownSec", 120.0),
+            ] {
                 let v = num_or(br.get(field), 0.0);
                 let v = if v > 0.0 { v } else { def };
                 br.insert(field.into(), json_num(v));
@@ -603,8 +647,14 @@ impl ProxyCfg {
             kind,
             host,
             port,
-            username: o.get("username").and_then(|v| v.as_str()).map(str::to_string),
-            password: o.get("password").and_then(|v| v.as_str()).map(str::to_string),
+            username: o
+                .get("username")
+                .and_then(|v| v.as_str())
+                .map(str::to_string),
+            password: o
+                .get("password")
+                .and_then(|v| v.as_str())
+                .map(str::to_string),
             tls: o.get("tls").map(|v| truthy(Some(v))).unwrap_or(false),
         })
     }
@@ -623,7 +673,11 @@ pub fn normalize_proxy(raw: &Value) -> Option<ProxyCfg> {
             "http" | "https" => ProxyKind::Http,
             _ => return None,
         };
-        let host = o.get("host").and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let host = o
+            .get("host")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
         let port = o.get("port").and_then(js_number).unwrap_or(0.0);
         if host.is_empty() || port <= 0.0 || port > f64::from(u16::MAX) {
             return None;
@@ -743,7 +797,11 @@ fn normalize_channel(ch: &Value, index: usize) -> Result<Value, String> {
     let mut out = Map::new();
     let name = {
         let n = o.get("name").and_then(|v| v.as_str()).unwrap_or("");
-        if n.is_empty() { format!("channel-{index}") } else { n.to_string() }
+        if n.is_empty() {
+            format!("channel-{index}")
+        } else {
+            n.to_string()
+        }
     };
     out.insert("name".into(), Value::String(name));
     out.insert("type".into(), Value::String(kind));
@@ -757,11 +815,20 @@ fn normalize_channel(ch: &Value, index: usize) -> Result<Value, String> {
     );
     out.insert(
         "apiKey".into(),
-        Value::String(o.get("apiKey").and_then(|v| v.as_str()).unwrap_or("").to_string()),
+        Value::String(
+            o.get("apiKey")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string(),
+        ),
     );
     out.insert(
         "proxy".into(),
-        match o.get("proxy").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+        match o
+            .get("proxy")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty())
+        {
             Some(p) => Value::String(p.to_string()),
             None => Value::Null,
         },
@@ -806,7 +873,11 @@ fn normalize_channel(ch: &Value, index: usize) -> Result<Value, String> {
     out.insert("probe".into(), Value::Bool(truthy(o.get("probe"))));
     out.insert(
         "addUsage".into(),
-        Value::Bool(o.get("addUsage").map(|v| v != &Value::Bool(false)).unwrap_or(true)),
+        Value::Bool(
+            o.get("addUsage")
+                .map(|v| v != &Value::Bool(false))
+                .unwrap_or(true),
+        ),
     );
     out.insert(
         "anthropicVersion".into(),
@@ -846,7 +917,9 @@ fn json_num(n: f64) -> Value {
     if n.is_finite() && n.fract() == 0.0 && n.abs() < 9.0e15 {
         Value::Number(serde_json::Number::from(n as i64))
     } else if n.is_finite() {
-        serde_json::Number::from_f64(n).map(Value::Number).unwrap_or(Value::Null)
+        serde_json::Number::from_f64(n)
+            .map(Value::Number)
+            .unwrap_or(Value::Null)
     } else {
         Value::Null
     }
@@ -1017,7 +1090,13 @@ mod tests {
         );
         assert_eq!(d.web_token(), "abc");
         let v = d.value();
-        for gone in ["adminKey", "users", "registration", "webTokenPrev", "openaiExtras"] {
+        for gone in [
+            "adminKey",
+            "users",
+            "registration",
+            "webTokenPrev",
+            "openaiExtras",
+        ] {
             assert!(v.get(gone).is_none(), "{gone} must be removed");
         }
         assert!(rep.warnings.iter().any(|w| w.contains("adminKey")));
@@ -1031,14 +1110,12 @@ mod tests {
 
     #[test]
     fn normalizes_channels_and_skips_invalid_ones() {
-        let (d, rep) = doc(
-            r#"{"channels":[
+        let (d, rep) = doc(r#"{"channels":[
                 {"type":"openai","baseUrl":"https://a.example///","apiKey":"k1","models":["m1"],"default":true},
                 {"type":"bogus","baseUrl":"https://b.example"},
                 {"type":"claude","name":"C"},
                 {"type":"gemini","baseUrl":"https://g.example","path":"v1beta","modelMap":["not","object"]}
-            ]}"#,
-        );
+            ]}"#);
         let ch = d.channels();
         assert_eq!(ch.len(), 2, "two of four must survive");
         assert_eq!(ch[0].name, "channel-1");
@@ -1130,7 +1207,10 @@ mod tests {
     #[test]
     fn whitelists_are_capped_at_two_hundred_entries() {
         let many: Vec<String> = (0..250).map(|i| format!("\"m{i}\"")).collect();
-        let text = format!(r#"{{"apiKeys":[{{"key":"k","models":[{}]}}]}}"#, many.join(","));
+        let text = format!(
+            r#"{{"apiKeys":[{{"key":"k","models":[{}]}}]}}"#,
+            many.join(",")
+        );
         let (d, _) = doc(&text);
         let keys = d.value()["apiKeys"].as_array().expect("array");
         assert_eq!(keys[0]["models"].as_array().map(Vec::len), Some(200));
