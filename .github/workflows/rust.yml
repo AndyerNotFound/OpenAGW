@@ -59,12 +59,12 @@ jobs:
       - name: Lockfile
         run: |
           cargo generate-lockfile
-          if git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
+          if git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1 && git diff --quiet -- Cargo.lock; then
             echo "LOCK=1" >> "$GITHUB_ENV"
-            echo "Cargo.lock is tracked"
+            echo "Cargo.lock is tracked and up to date"
           else
             echo "LOCK=0" >> "$GITHUB_ENV"
-            echo "Cargo.lock is untracked; uploading it as an artifact"
+            echo "Cargo.lock is missing or stale; uploading it as an artifact"
           fi
 
       - name: Upload lockfile
@@ -79,12 +79,12 @@ jobs:
       - name: Format
         run: |
           cargo fmt --all
-          if git diff --quiet; then
+          if git diff --quiet -- crates/; then
             echo "FORMATTED=1" >> "$GITHUB_ENV"
             echo "already formatted"
           else
             echo "FORMATTED=0" >> "$GITHUB_ENV"
-            git --no-pager diff --stat
+            git --no-pager diff --stat -- crates/
           fi
 
       - name: Upload formatted sources
@@ -109,4 +109,10 @@ jobs:
         if: env.FORMATTED == '0'
         run: |
           echo "::error::源码未格式化；已上传 formatted-src，取回覆盖 crates/ 后再推"
+          exit 1
+
+      - name: Lockfile gate
+        if: env.LOCK == '0'
+        run: |
+          echo "::error::Cargo.lock 缺失或过期；已上传 cargo-lock，取回提交后再推"
           exit 1
