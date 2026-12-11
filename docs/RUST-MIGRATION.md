@@ -57,7 +57,7 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
 |---|---|---|---|
 | `agw-domain` | 模型引用、卡密权限、领域错误；无 IO、无 serde | 无 | 已落地 |
 | `agw-sse` | SSE 增量解析与单行上限 | 无 | 已落地 |
-| `agw-config` | 配置加密（`AGWENC1`）、TLS 启动策略；配置模型与旧格式迁移待补 | `aes-gcm`/`scrypt`/`base64` | 部分落地 |
+| `agw-config` | 配置文档规范化、加密（`AGWENC1`）、TLS 启动策略；`paramOverride` 归一化待补 | `aes-gcm`/`scrypt`/`base64`/`serde`/`serde_json` | 已落地 |
 | `agw-proto` | OpenAI / Claude / Gemini / Responses 的正反转换与 usage 归一 | `agw-domain` | 未开始 |
 | `agw-upstream` | 代理（HTTP/SOCKS）、超时、重试、熔断、渠道选择 | `agw-config` | 未开始 |
 | `agw-auth` | 卡密角色、白名单、RPM/TPM 预留与结算 | `agw-domain` | 未开始 |
@@ -117,6 +117,19 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
   自己手写 RSA/EC 公钥推导既容易错，又会和运行时库给出两套结论。
 * `enable: false` 返回 `Disabled`，不碰磁盘 —— 那是明确的配置选择，不是降级。
 
+### 5.6 配置规范化（`config.js` → `agw-config::model`）
+
+* **保留整棵 JSON**，只改认识的键。面板会把配置读出来改几个字段再写回，
+  强类型 + `deny_unknown_fields` 会在升级时静默删掉用户配置里本版本还没实现的字段。
+* 数值一律走 JS 的 `Number(x) || def` 语义：`0` / `""` / `null` / 非数字都回落默认值。
+  注意缺省值要**先于**钳制算出来（`keyLength` 就栽在这：先钳到 8 再判零，缺省值永远是 8）。
+* 渠道只认 `openai` / `gemini` / `claude`；缺 `baseUrl` 整条跳过并记账。
+  `baseUrl` 去掉尾部斜杠，`path` 必须是站内路径（完整 URL 一律拒绝）。
+* `adminKey` 并入 `webToken` 后删除 —— 唯一一处"迁移即丢字段"，但两份凭据并存更危险。
+* `https://` 代理**保留 `tls` 标志**，不再被悄悄规范成明文 HTTP；是否可用由 `agw-upstream` 决定。
+* 已下线的键（`users` / `registration` / `webTokenPrev` / `openaiExtras` / `tls.port`）直接删除，
+  免得它们被写回磁盘继续误导人。
+
 ## 6. 测试与验收
 
 * 单元测试与 JS 测试**同名同断言**（`sse_line_cap_test.js` → `runaway_line_is_capped_and_dropped` 等）。
@@ -128,7 +141,7 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
 * 格式化同样在 CI 里做：CI 先跑 `cargo fmt`，若产生改动就把 `crates/` 作为 `formatted-src`
   产物上传并让 `Format gate` 失败；取回覆盖后再推：
   `gh run download <run-id> -n formatted-src -D /tmp/fmt && cp -r /tmp/fmt/. crates/`
-* 当前状态（2026-12-11）：64 个单测全绿，clippy 零告警，`cargo fmt --check` 通过。
+* 当前状态（2026-12-11）：86 个单测全绿，clippy 零告警，`cargo fmt --check` 通过，`Cargo.lock` 已入库。
 
 ## 7. 已交付
 
@@ -145,9 +158,15 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
 * `crates/agw-config::crypto`：`AGWENC1` 读写，13 个测试，含 4 个来自 `crypt.js` 的已知答案
 * `crates/agw-config::tls`：`resolve_tls` fail-closed 判定，13 个测试
 
-CI 抓到的三个问题：`channel_match("", "")` 在 JS 里是 `true`（精确相等先命中），测试断言写反；
-`retry` 分支触发 `clippy::collapsible_match`；`VEC2_IV` 未使用被 `-D warnings` 拦下。
+**第三批**
 
-未做：配置模型的解析与旧格式迁移、`agw-proto`、`agw-upstream`、`agw-auth`、`agw-store`、
-`agw-gateway`。下一批从 `agw-config::model`（配置结构 + 默认值 + 旧字段迁移）开始，
-再接 `agw-auth` 的卡密角色 —— 管理员卡密那条裁定要在鉴权落地时就钉死。
+* `crates/agw-config::model`：配置文档规范化（`applyDefaults` + `loadConfig` 移植），23 个测试
+* CI：锁文件过期也拦；格式化判定只看 `crates/`（`cargo generate-lockfile` 的 churn 曾让它每次都误报）
+
+CI 抓到的五个问题：`channel_match("", "")` 在 JS 里是 `true`（精确相等先命中），测试断言写反；
+`retry` 分支触发 `clippy::collapsible_match`；`VEC2_IV` 未使用；`truthy` 签名与 `Option::map` 不匹配；
+`keyLength` 缺省值被下界 8 顶掉。另外两处 `!(x > 0.0)` 触发 `neg_cmp_op_on_partial_ord`。
+
+未做：`agw-proto`、`agw-upstream`、`agw-auth`、`agw-store`、`agw-gateway`，
+以及配置里的 `paramOverride` 归一化（`override.js` 单独移植）。
+下一批做 `agw-auth` 的卡密角色 —— 管理员卡密那条裁定要在鉴权落地时就钉死。
