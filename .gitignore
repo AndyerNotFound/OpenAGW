@@ -40,3 +40,6 @@ packaging/ai-gateway/opt/ai-gateway/
 
 # local render proofs, not for the repo
 .preview/
+
+# Rust 构建产物(Cargo.lock 要入库，target/ 不要)
+/target/
