@@ -214,6 +214,12 @@ mod tests {
     }
 
     #[test]
+    fn encrypt_reproduces_unicode_vector() {
+        let got = encrypt_text_with(VEC2_PLAIN, VEC2_PASS, &VEC2_SALT, &VEC2_IV).expect("encrypt");
+        assert_eq!(got, VEC2_ENC);
+    }
+
+    #[test]
     fn roundtrip_with_random_salt_and_iv() {
         let enc = encrypt_text(VEC2_PLAIN, "p@ss word").expect("encrypt");
         assert!(is_enc_text(&enc));
