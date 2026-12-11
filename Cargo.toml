@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/agw-domain", "crates/agw-sse"]
+members = ["crates/agw-config", "crates/agw-domain", "crates/agw-sse"]
 
 [workspace.package]
 edition = "2024"

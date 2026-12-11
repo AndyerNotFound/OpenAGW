@@ -1,0 +1,15 @@
+[package]
+name = "agw-config"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# 钉死版本：加密格式一旦漂移，旧密文就读不出来了。
+aes-gcm = "0.10.3"
+base64 = "0.22.1"
+scrypt = "0.11.0"
+
+[lints]
+workspace = true

@@ -56,6 +56,26 @@ jobs:
           restore-keys: |
             cargo-${{ runner.os }}-
 
+      - name: Lockfile
+        run: |
+          cargo generate-lockfile
+          if git ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then
+            echo "LOCK=1" >> "$GITHUB_ENV"
+            echo "Cargo.lock is tracked"
+          else
+            echo "LOCK=0" >> "$GITHUB_ENV"
+            echo "Cargo.lock is untracked; uploading it as an artifact"
+          fi
+
+      - name: Upload lockfile
+        if: env.LOCK == '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Format
         run: |
           cargo fmt --all
