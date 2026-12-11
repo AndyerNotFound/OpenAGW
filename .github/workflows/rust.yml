@@ -12,11 +12,13 @@ on:
     branches: [rust/core]
     paths:
       - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'crates/**'
       - '.github/workflows/rust.yml'
   pull_request:
     paths:
       - 'Cargo.toml'
+      - 'Cargo.lock'
       - 'crates/**'
   workflow_dispatch:
 
