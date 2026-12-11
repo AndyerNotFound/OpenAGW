@@ -99,15 +99,25 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
 
 * 单元测试与 JS 测试**同名同断言**（`sse_line_cap_test.js` → `runaway_line_is_capped_and_dropped` 等）。
 * 阶段 6 才做跨实现差分：同一组输入分别跑 Node 与 Rust，比对响应体与流事件序列。
-* 本机当前**没有 Rust 工具链**（`rustc` / `cargo` 均不存在），因此第一批代码尚未编译验证。
-  在拿到工具链并跑通 `cargo test` 之前，不得声称这一批"可用"。
+* 本机没有 Rust 工具链（`rustc` / `cargo` 均不存在），编译与测试全部在 GitHub Actions 里跑。
+  推送到 `rust/core` 即触发 `.github/workflows/rust.yml`：
+  `cargo check --all-targets` → `cargo test` → `cargo clippy -D warnings`。
+  **本地没有编译器，所以"CI 绿"是唯一的可用性证据**；本地跑不了就说跑不了，不许口头声称通过。
+* 格式化同样在 CI 里做：CI 先跑 `cargo fmt`，若产生改动就把 `crates/` 作为 `formatted-src`
+  产物上传并让 `Format gate` 失败；取回覆盖后再推：
+  `gh run download <run-id> -n formatted-src -D /tmp/fmt && cp -r /tmp/fmt/. crates/`
+* 当前状态（2026-12-11）：38 个单测全绿，clippy 零告警，`cargo fmt --check` 通过。
 
 ## 7. 第一批交付物
 
 * `Cargo.toml`（workspace，`unsafe_code = forbid`，clippy `all = deny`）
+* `.github/workflows/rust.yml`：check / test / clippy / fmt 四道闸
 * `crates/agw-domain`：`model_ref`、`permissions`、`error`，含 22 个测试
 * `crates/agw-sse`：`SseParser` + 增量 UTF-8 解码，含 16 个测试
 * 本文件
+
+CI 抓到的两个问题已修：`channel_match("", "")` 在 JS 里是 `true`（精确相等先命中），
+测试断言写反了；`retry` 分支的内层 `if` 触发 `clippy::collapsible_match`。
 
 未做：任何网络、配置读取、加密、持久化代码。阶段 1 从 `agw-config` 开始，
 先立 AES-GCM 测试向量，再谈兼容。
