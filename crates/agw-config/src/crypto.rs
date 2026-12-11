@@ -46,6 +46,8 @@ pub enum CryptoError {
     Decrypt,
     /// 解出来不是合法 UTF-8。
     Utf8,
+    /// 空明文：加密出来正好 44 字节，卡在格式下限之下，写出去谁也读不回来。
+    EmptyPlaintext,
     /// 加密路径的内部错误。
     Encrypt,
 }
@@ -57,6 +59,7 @@ impl std::fmt::Display for CryptoError {
             Self::Kdf(m) => write!(f, "key derivation failed: {m}"),
             Self::Decrypt => f.write_str("decryption failed (wrong passphrase or tampered ciphertext)"),
             Self::Utf8 => f.write_str("plaintext is not valid UTF-8"),
+            Self::EmptyPlaintext => f.write_str("refusing to encrypt empty plaintext"),
             Self::Encrypt => f.write_str("encryption failed"),
         }
     }
@@ -119,6 +122,11 @@ pub fn encrypt_text_with(
 ) -> Result<String, CryptoError> {
     if salt.len() != SALT_LEN || iv.len() != IV_LEN {
         return Err(CryptoError::InvalidFormat);
+    }
+    // 空明文的载荷只有 44 字节（header 全占满、密文 0 字节），
+    // 正好落在 crypt.js `b.length < 45` 的下限之外 —— 它自己写出来的东西自己也读不回来。
+    if plain.is_empty() {
+        return Err(CryptoError::EmptyPlaintext);
     }
 
     let key = derive_key(pass, salt)?;
@@ -280,8 +288,12 @@ mod tests {
     }
 
     #[test]
-    fn empty_plaintext_roundtrips() {
-        let enc = encrypt_text_with("", VEC1_PASS, &VEC1_SALT, &VEC1_IV).expect("encrypt");
-        assert_eq!(decrypt_text(&enc, VEC1_PASS).expect("decrypt"), "");
+    fn empty_plaintext_is_refused_instead_of_written_unreadable() {
+        // crypt.js 会把空串加密成 44 字节，然后 decryptText 用 <45 的规则把它拒掉：
+        // 写出去的文件自己也读不回来。这里在写之前就拦住。
+        assert_eq!(
+            encrypt_text_with("", VEC1_PASS, &VEC1_SALT, &VEC1_IV),
+            Err(CryptoError::EmptyPlaintext)
+        );
     }
 }

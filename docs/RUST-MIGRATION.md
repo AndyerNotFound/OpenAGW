@@ -57,7 +57,7 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
 |---|---|---|---|
 | `agw-domain` | 模型引用、卡密权限、领域错误；无 IO、无 serde | 无 | 已落地 |
 | `agw-sse` | SSE 增量解析与单行上限 | 无 | 已落地 |
-| `agw-config` | 配置模型、严格校验、默认值、旧格式迁移、加密格式兼容 | `agw-domain` | 未开始 |
+| `agw-config` | 配置加密（`AGWENC1`）、TLS 启动策略；配置模型与旧格式迁移待补 | `aes-gcm`/`scrypt`/`base64` | 部分落地 |
 | `agw-proto` | OpenAI / Claude / Gemini / Responses 的正反转换与 usage 归一 | `agw-domain` | 未开始 |
 | `agw-upstream` | 代理（HTTP/SOCKS）、超时、重试、熔断、渠道选择 | `agw-config` | 未开始 |
 | `agw-auth` | 卡密角色、白名单、RPM/TPM 预留与结算 | `agw-domain` | 未开始 |
@@ -95,6 +95,28 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
 * 单行 8 MiB 上限；超限残片连同该物理行剩余部分一起丢弃，
   且"整行到达但超限"与"跨 chunk 长到超限"结果必须一致。
 
+### 5.4 配置加密（`crypt.js` → `agw-config::crypto`）
+
+* 格式：`"AGWENC1:" + base64(salt[16] | iv[12] | authTag[16] | ciphertext)`。
+  tag **在前**，不是 GCM 原生的 `ct||tag`。
+* KDF：`scrypt(pass, salt, 32, N=16384, r=8, p=1)`，即 log2N = **14**。参数写死在常量里，
+  不开放给调用方 —— 允许传参早晚有人传 15，旧密文当场变乱码。
+* 明文 UTF-8；载荷短于 45 字节一律拒。
+* 已知答案向量由仓库里的 `crypt.js` 用固定 salt/iv 生成，**加密方向也要求逐字节一致**。
+  只测"自己加密自己解密"证明不了兼容，那种测试在参数漂移时照样是绿的。
+* 与 JS 的唯一有意偏离：**空明文直接拒绝**。`crypt.js` 会把空串加密成 44 字节，
+  然后被自己的 `<45` 规则拒掉 —— 写出去的文件谁也读不回来。配置文件不会是空的，
+  所以这条不破坏任何真实数据。
+
+### 5.5 TLS 启动（`server.js` / `pool.js` → `agw-config::tls`）
+
+* `enable: true` 时，证书缺失 / 不可读 / 不是 PEM / 没有 CERTIFICATE 块 /
+  私钥块缺失 / 私钥被口令加密 / 证书与私钥不配对 —— 全部返回 `Err`，**调用方必须退出**。
+* 证书与私钥是否配对，由调用方注入的 `verify` 闭包判定，且是**必填参数**：
+  阶段 2 接到 rustls 的 `with_single_cert()`（不匹配返回 `Error::InconsistentKeys`）。
+  自己手写 RSA/EC 公钥推导既容易错，又会和运行时库给出两套结论。
+* `enable: false` 返回 `Disabled`，不碰磁盘 —— 那是明确的配置选择，不是降级。
+
 ## 6. 测试与验收
 
 * 单元测试与 JS 测试**同名同断言**（`sse_line_cap_test.js` → `runaway_line_is_capped_and_dropped` 等）。
@@ -106,18 +128,26 @@ Cargo workspace，按职责切，不把网关、转换、管理 API 塞进一个
 * 格式化同样在 CI 里做：CI 先跑 `cargo fmt`，若产生改动就把 `crates/` 作为 `formatted-src`
   产物上传并让 `Format gate` 失败；取回覆盖后再推：
   `gh run download <run-id> -n formatted-src -D /tmp/fmt && cp -r /tmp/fmt/. crates/`
-* 当前状态（2026-12-11）：38 个单测全绿，clippy 零告警，`cargo fmt --check` 通过。
+* 当前状态（2026-12-11）：64 个单测全绿，clippy 零告警，`cargo fmt --check` 通过。
 
-## 7. 第一批交付物
+## 7. 已交付
 
-* `Cargo.toml`（workspace，`unsafe_code = forbid`，clippy `all = deny`）
+**第一批**
+
+* `Cargo.toml`（workspace，`unsafe_code = forbid`，clippy `all = deny`）+ 入库的 `Cargo.lock`
 * `.github/workflows/rust.yml`：check / test / clippy / fmt 四道闸
-* `crates/agw-domain`：`model_ref`、`permissions`、`error`，含 22 个测试
-* `crates/agw-sse`：`SseParser` + 增量 UTF-8 解码，含 16 个测试
+* `crates/agw-domain`：`model_ref`、`permissions`、`error`，22 个测试
+* `crates/agw-sse`：`SseParser` + 增量 UTF-8 解码，16 个测试
 * 本文件
 
-CI 抓到的两个问题已修：`channel_match("", "")` 在 JS 里是 `true`（精确相等先命中），
-测试断言写反了；`retry` 分支的内层 `if` 触发 `clippy::collapsible_match`。
+**第二批**
 
-未做：任何网络、配置读取、加密、持久化代码。阶段 1 从 `agw-config` 开始，
-先立 AES-GCM 测试向量，再谈兼容。
+* `crates/agw-config::crypto`：`AGWENC1` 读写，13 个测试，含 4 个来自 `crypt.js` 的已知答案
+* `crates/agw-config::tls`：`resolve_tls` fail-closed 判定，13 个测试
+
+CI 抓到的三个问题：`channel_match("", "")` 在 JS 里是 `true`（精确相等先命中），测试断言写反；
+`retry` 分支触发 `clippy::collapsible_match`；`VEC2_IV` 未使用被 `-D warnings` 拦下。
+
+未做：配置模型的解析与旧格式迁移、`agw-proto`、`agw-upstream`、`agw-auth`、`agw-store`、
+`agw-gateway`。下一批从 `agw-config::model`（配置结构 + 默认值 + 旧字段迁移）开始，
+再接 `agw-auth` 的卡密角色 —— 管理员卡密那条裁定要在鉴权落地时就钉死。
