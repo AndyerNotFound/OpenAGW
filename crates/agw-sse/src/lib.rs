@@ -313,11 +313,9 @@ impl SseParser {
                     self.event_id = Some(value.to_string());
                 }
             }
-            "retry" => {
-                if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) {
-                    if let Ok(n) = value.parse::<u64>() {
-                        self.retry = Some(n);
-                    }
+            "retry" if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) => {
+                if let Ok(n) = value.parse::<u64>() {
+                    self.retry = Some(n);
                 }
             }
             _ => {}
