@@ -8,9 +8,14 @@
 //! 这里只回答"这份材料能不能用、用不了该怎么死"。
 
 pub mod crypto;
+pub mod model;
 pub mod tls;
 
 pub use crypto::{
     CryptoError, MAGIC, decrypt_text, derive_key, encrypt_text, encrypt_text_with, is_enc_text,
+};
+pub use model::{
+    Channel, ConfigDoc, ConfigError, Listen, NormalizeReport, ProxyCfg, ProxyKind, TlsView,
+    normalize_channel_path, normalize_proxy, sanitize_mdns_name,
 };
 pub use tls::{TlsError, TlsMaterial, TlsSettings, TlsStartup, resolve_tls};
