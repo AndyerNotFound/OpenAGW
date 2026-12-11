@@ -15,7 +15,10 @@ pub mod permissions;
 
 pub use error::DomainError;
 pub use model_ref::{
-    build_refs, channel_match, make_ref, make_ref_raw, parse_ref, tokenize, ChannelView,
-    InstanceView, ModelCatalog, ModelEntry, ModelRef, SEP,
+    ChannelView, InstanceView, ModelCatalog, ModelEntry, ModelRef, SEP, build_refs, channel_match,
+    make_ref, make_ref_raw, parse_ref, tokenize,
 };
-pub use permissions::{allows, allows_branch, allows_channel, allows_model, any_match, clean_list, wild_match, KeyLimits};
+pub use permissions::{
+    KeyLimits, allows, allows_branch, allows_channel, allows_model, any_match, clean_list,
+    wild_match,
+};

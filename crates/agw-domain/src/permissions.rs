@@ -67,7 +67,9 @@ pub fn any_match(patterns: &[String], name: &str) -> bool {
     if name.is_empty() {
         return false;
     }
-    patterns.iter().any(|p| p == name || (p.contains('*') && wild_match(p, name)))
+    patterns
+        .iter()
+        .any(|p| p == name || (p.contains('*') && wild_match(p, name)))
 }
 
 /// 空白名单 = 放行。
@@ -108,7 +110,11 @@ pub fn allows_model(limits: Option<&KeyLimits>, names: &[&str]) -> bool {
 }
 
 /// 按渠道白名单裁剪渠道列表；没有卡密时原样返回。
-pub fn filter_channels<'a, T, F>(limits: Option<&KeyLimits>, channels: &'a [T], name_of: F) -> Vec<&'a T>
+pub fn filter_channels<'a, T, F>(
+    limits: Option<&KeyLimits>,
+    channels: &'a [T],
+    name_of: F,
+) -> Vec<&'a T>
 where
     F: Fn(&T) -> &str,
 {

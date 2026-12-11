@@ -259,7 +259,11 @@ pub fn build_refs(instances: &[InstanceView]) -> ModelCatalog {
 /// 卡密在 `/v1/models` 上的可见性：白名单匹配**原名**或**复合名**（向后兼容）。
 ///
 /// `groups_match` 是分组索引的判定回调，由调用方注入 —— 领域层不认识分组存储。
-pub fn filter_entries<F>(entries: &[ModelEntry], key: Option<&KeyFilter>, groups_match: F) -> Vec<ModelEntry>
+pub fn filter_entries<F>(
+    entries: &[ModelEntry],
+    key: Option<&KeyFilter>,
+    groups_match: F,
+) -> Vec<ModelEntry>
 where
     F: Fn(&str, &[String]) -> bool,
 {
@@ -272,7 +276,9 @@ where
     entries
         .iter()
         .filter(|e| {
-            if !key.models.is_empty() && !key.models.contains(&e.id) && !key.models.contains(&e.plain)
+            if !key.models.is_empty()
+                && !key.models.contains(&e.id)
+                && !key.models.contains(&e.plain)
             {
                 return false;
             }
@@ -321,7 +327,10 @@ mod tests {
 
     #[test]
     fn make_ref_needs_all_three_segments() {
-        assert_eq!(make_ref("Main", "DeepSeek Official", "m1"), "Main:DeepSeek-Official:m1");
+        assert_eq!(
+            make_ref("Main", "DeepSeek Official", "m1"),
+            "Main:DeepSeek-Official:m1"
+        );
         assert_eq!(make_ref("", "c", "m"), "");
         assert_eq!(make_ref("i", "  ", "m"), "");
         assert_eq!(make_ref("i", "c", ""), "");
@@ -371,7 +380,10 @@ mod tests {
     #[test]
     fn colliding_models_become_composite_ids() {
         let cat = build_refs(&[
-            inst("Main", vec![chan("DeepSeek Official", &["deepseek-v4-pro"])]),
+            inst(
+                "Main",
+                vec![chan("DeepSeek Official", &["deepseek-v4-pro"])],
+            ),
             inst("Fake", vec![chan("SenseNova Router", &["deepseek-v4-pro"])]),
         ]);
         assert_eq!(cat.conflicts, ["deepseek-v4-pro"]);
@@ -400,10 +412,7 @@ mod tests {
         // 同一个实例里 "A B" 和 "A-B" 折叠成同一个 token，两个都得退回原拼写
         let cat = build_refs(&[inst(
             "Main",
-            vec![
-                chan("A B", &["dup"]),
-                chan("A-B", &["dup"]),
-            ],
+            vec![chan("A B", &["dup"]), chan("A-B", &["dup"])],
         )]);
         let ids: Vec<&str> = cat.entries.iter().map(|e| e.id.as_str()).collect();
         assert_eq!(ids, ["Main:A B:dup", "Main:A-B:dup"]);
@@ -460,11 +469,7 @@ mod tests {
     #[test]
     fn filter_entries_empty_whitelist_allows_everything() {
         let cat = build_refs(&[inst("Main", vec![chan("A", &["m1"])])]);
-        let all = filter_entries(
-            &cat.entries,
-            Some(&KeyFilter::default()),
-            |_, _| false,
-        );
+        let all = filter_entries(&cat.entries, Some(&KeyFilter::default()), |_, _| false);
         assert_eq!(all.len(), 1);
     }
 

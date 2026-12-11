@@ -508,7 +508,10 @@ mod tests {
         assert!(p.take_events().is_empty());
         p.push(b"\n\n");
         p.end();
-        assert!(p.take_events().is_empty(), "oversized whole line is dropped");
+        assert!(
+            p.take_events().is_empty(),
+            "oversized whole line is dropped"
+        );
     }
 
     #[test]
