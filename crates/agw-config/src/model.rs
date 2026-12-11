@@ -439,7 +439,7 @@ impl ConfigDoc {
         TlsView {
             enable: o
                 .and_then(|o| o.get("enable"))
-                .map(truthy)
+                .map(|v| truthy(Some(v)))
                 .unwrap_or(false),
             cert: o
                 .and_then(|o| o.get("cert"))
@@ -603,7 +603,7 @@ impl ProxyCfg {
             port,
             username: o.get("username").and_then(|v| v.as_str()).map(str::to_string),
             password: o.get("password").and_then(|v| v.as_str()).map(str::to_string),
-            tls: o.get("tls").map(truthy).unwrap_or(false),
+            tls: o.get("tls").map(|v| truthy(Some(v))).unwrap_or(false),
         })
     }
 }
