@@ -18,8 +18,8 @@
 
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
-use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as B64;
 
 /// 密文前缀。与 `crypt.js` 的 `MAGIC` 一致。
 pub const MAGIC: &str = "AGWENC1:";
@@ -57,7 +57,9 @@ impl std::fmt::Display for CryptoError {
         match self {
             Self::InvalidFormat => f.write_str("invalid ciphertext format"),
             Self::Kdf(m) => write!(f, "key derivation failed: {m}"),
-            Self::Decrypt => f.write_str("decryption failed (wrong passphrase or tampered ciphertext)"),
+            Self::Decrypt => {
+                f.write_str("decryption failed (wrong passphrase or tampered ciphertext)")
+            }
             Self::Utf8 => f.write_str("plaintext is not valid UTF-8"),
             Self::EmptyPlaintext => f.write_str("refusing to encrypt empty plaintext"),
             Self::Encrypt => f.write_str("encryption failed"),
@@ -87,7 +89,9 @@ pub fn derive_key(pass: &str, salt: &[u8]) -> Result<[u8; KEY_LEN], CryptoError>
 /// 解开一段 `AGWENC1:` 文本。
 pub fn decrypt_text(enc: &str, pass: &str) -> Result<String, CryptoError> {
     let body = enc.strip_prefix(MAGIC).ok_or(CryptoError::InvalidFormat)?;
-    let raw = B64.decode(body.trim()).map_err(|_| CryptoError::InvalidFormat)?;
+    let raw = B64
+        .decode(body.trim())
+        .map_err(|_| CryptoError::InvalidFormat)?;
     if raw.len() < MIN_LEN {
         return Err(CryptoError::InvalidFormat);
     }
@@ -107,7 +111,13 @@ pub fn decrypt_text(enc: &str, pass: &str) -> Result<String, CryptoError> {
     sealed.extend_from_slice(tag);
 
     let plain = cipher
-        .decrypt(Nonce::from_slice(iv), Payload { msg: &sealed, aad: b"" })
+        .decrypt(
+            Nonce::from_slice(iv),
+            Payload {
+                msg: &sealed,
+                aad: b"",
+            },
+        )
         .map_err(|_| CryptoError::Decrypt)?;
 
     String::from_utf8(plain).map_err(|_| CryptoError::Utf8)
@@ -134,7 +144,13 @@ pub fn encrypt_text_with(
         Aes256Gcm::new_from_slice(&key).map_err(|_| CryptoError::Kdf("invalid key length"))?;
 
     let sealed = cipher
-        .encrypt(Nonce::from_slice(iv), Payload { msg: plain.as_bytes(), aad: b"" })
+        .encrypt(
+            Nonce::from_slice(iv),
+            Payload {
+                msg: plain.as_bytes(),
+                aad: b"",
+            },
+        )
         .map_err(|_| CryptoError::Encrypt)?;
     if sealed.len() < TAG_LEN {
         return Err(CryptoError::Encrypt);
@@ -178,7 +194,8 @@ mod tests {
     ];
     const VEC1_PLAIN: &str = "{\"a\":1}";
     const VEC1_KEY_HEX: &str = "0b187807fe4e1236792e0393812ba694314477e906294df4114d318162b1f5e9";
-    const VEC1_ENC: &str = "AGWENC1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaG8/V7rm15kMa0rugTkHSR0gJLHIeJUqh";
+    const VEC1_ENC: &str =
+        "AGWENC1:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaG8/V7rm15kMa0rugTkHSR0gJLHIeJUqh";
 
     const VEC2_PASS: &str = "пасс-水妖-🔑";
     const VEC2_SALT: [u8; 16] = [
@@ -206,12 +223,18 @@ mod tests {
 
     #[test]
     fn decrypts_vector_from_crypt_js() {
-        assert_eq!(decrypt_text(VEC1_ENC, VEC1_PASS).expect("decrypt"), VEC1_PLAIN);
+        assert_eq!(
+            decrypt_text(VEC1_ENC, VEC1_PASS).expect("decrypt"),
+            VEC1_PLAIN
+        );
     }
 
     #[test]
     fn decrypts_unicode_vector_from_crypt_js() {
-        assert_eq!(decrypt_text(VEC2_ENC, VEC2_PASS).expect("decrypt"), VEC2_PLAIN);
+        assert_eq!(
+            decrypt_text(VEC2_ENC, VEC2_PASS).expect("decrypt"),
+            VEC2_PLAIN
+        );
     }
 
     #[test]
@@ -231,7 +254,10 @@ mod tests {
     fn roundtrip_with_random_salt_and_iv() {
         let enc = encrypt_text(VEC2_PLAIN, "p@ss word").expect("encrypt");
         assert!(is_enc_text(&enc));
-        assert_eq!(decrypt_text(&enc, "p@ss word").expect("decrypt"), VEC2_PLAIN);
+        assert_eq!(
+            decrypt_text(&enc, "p@ss word").expect("decrypt"),
+            VEC2_PLAIN
+        );
     }
 
     #[test]
@@ -253,7 +279,10 @@ mod tests {
         let i = chars.len() - 3;
         chars[i] = if chars[i] == 'A' { 'B' } else { 'A' };
         let tampered: String = chars.into_iter().collect();
-        assert!(decrypt_text(&tampered, VEC1_PASS).is_err(), "GCM must reject it");
+        assert!(
+            decrypt_text(&tampered, VEC1_PASS).is_err(),
+            "GCM must reject it"
+        );
     }
 
     #[test]
@@ -266,7 +295,10 @@ mod tests {
 
     #[test]
     fn rejects_missing_magic_and_bad_base64() {
-        assert_eq!(decrypt_text("hello", "pass"), Err(CryptoError::InvalidFormat));
+        assert_eq!(
+            decrypt_text("hello", "pass"),
+            Err(CryptoError::InvalidFormat)
+        );
         assert_eq!(
             decrypt_text("AGWENC1:!!!!not-base64!!!!", "pass"),
             Err(CryptoError::InvalidFormat)

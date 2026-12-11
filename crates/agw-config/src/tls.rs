@@ -21,8 +21,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as B64;
 
 /// TLS 配置。字段名与 `config.json` 里的 `tls` 段对应。
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -258,10 +258,8 @@ mod tests {
                 .duration_since(UNIX_EPOCH)
                 .map(|d| d.as_nanos())
                 .unwrap_or(0);
-            let p = std::env::temp_dir().join(format!(
-                "agw-tls-{tag}-{}-{nanos}",
-                std::process::id()
-            ));
+            let p =
+                std::env::temp_dir().join(format!("agw-tls-{tag}-{}-{nanos}", std::process::id()));
             fs::create_dir_all(&p).expect("mkdir");
             Self(p)
         }
@@ -438,11 +436,16 @@ mod tests {
         })
         .expect("enabled");
         assert!(matches!(out, TlsStartup::Enabled(_)));
-        assert_eq!(calls.load(Ordering::SeqCst), 1, "verify must run exactly once");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            1,
+            "verify must run exactly once"
+        );
     }
 
     #[test]
-    fn cert_chain_with_several_blocks_is_accepted() {        let dir = TempDir::new("chain");
+    fn cert_chain_with_several_blocks_is_accepted() {
+        let dir = TempDir::new("chain");
         let mut cert_bytes = pem("CERTIFICATE", &FAKE_CERT_DER);
         cert_bytes.extend_from_slice(&pem("CERTIFICATE", &FAKE_CERT_DER));
         let cert = dir.write("cert.pem", &cert_bytes);

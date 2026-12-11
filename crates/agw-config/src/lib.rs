@@ -10,5 +10,7 @@
 pub mod crypto;
 pub mod tls;
 
-pub use crypto::{decrypt_text, derive_key, encrypt_text, encrypt_text_with, is_enc_text, CryptoError, MAGIC};
-pub use tls::{resolve_tls, TlsError, TlsMaterial, TlsSettings, TlsStartup};
+pub use crypto::{
+    CryptoError, MAGIC, decrypt_text, derive_key, encrypt_text, encrypt_text_with, is_enc_text,
+};
+pub use tls::{TlsError, TlsMaterial, TlsSettings, TlsStartup, resolve_tls};
