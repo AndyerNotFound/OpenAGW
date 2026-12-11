@@ -352,7 +352,8 @@ mod tests {
         assert!(channel_match("DeepSeek_Official", "DeepSeek Official"));
         assert!(channel_match("deepseekofficial", "DeepSeek Official"));
         assert!(!channel_match("DeepSeek", "DeepSeek Official"));
-        assert!(!channel_match("", ""));
+        // JS 里 "" === "" 先命中精确分支，所以两个空名字算匹配
+        assert!(channel_match("", ""));
     }
 
     #[test]
