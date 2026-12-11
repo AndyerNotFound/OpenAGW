@@ -188,8 +188,10 @@ impl ConfigDoc {
 
         // ---- keyLength ----
         {
-            let v = clamp_int(root.get("keyLength"), 8.0, 128.0);
-            let v = if v == 0 { 24 } else { v };
+            // JS: Math.min(128, Math.max(8, Number(cfg.keyLength) || 24))
+            // 默认值必须先于钳制算出来，否则缺省值会被下界 8 顶掉
+            let n = num_or(root.get("keyLength"), 24.0);
+            let v = n.floor().clamp(8.0, 128.0) as i64;
             root.insert("keyLength".into(), json_num(v as f64));
         }
 
